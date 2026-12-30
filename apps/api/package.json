@@ -1,0 +1,46 @@
+{
+  "name": "@ims/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch --env-file=.env src/server.ts",
+    "start": "node --env-file=.env dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "migrate": "node-pg-migrate up -m migrations -d MIGRATION_DATABASE_URL --envPath .env",
+    "seed": "tsx --env-file=.env seeds/run.ts"
+  },
+  "dependencies": {
+    "@ims/shared": "*",
+    "connect-pg-simple": "10.0.0",
+    "exceljs": "4.4.0",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.6",
+    "express-session": "1.19.0",
+    "file-type": "22.4.0",
+    "helmet": "9.0.0",
+    "kysely": "0.29.10",
+    "multer": "2.5.0",
+    "openid-client": "6.9.1",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/connect-pg-simple": "7.0.3",
+    "@types/express": "5.0.6",
+    "@types/express-session": "1.19.0",
+    "@types/multer": "2.3.0",
+    "@types/pg": "8.23.1",
+    "@types/supertest": "7.2.1",
+    "dotenv": "18.0.10",
+    "node-pg-migrate": "9.0.1",
+    "pino-pretty": "13.2.0",
+    "supertest": "7.3.2",
+    "tsx": "4.23.18",
+    "vitest": "5.1.2"
+  }
+}
