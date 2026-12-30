@@ -113,7 +113,7 @@ export function Layout() {
     <div className="app-shell">
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Main navigation">
         <Link to="/" className="sidebar-brand" onClick={() => setSidebarOpen(false)}>
-          <span className="sidebar-logo-slot" aria-label="Company logo slot" />
+          <span className="sidebar-logo-slot"><img src="/logo.jpg" alt="" /></span>
           <span className="sidebar-brand-title">IMS PORTAL</span>
         </Link>
 

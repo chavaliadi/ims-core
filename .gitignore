@@ -7,3 +7,4 @@ apps/api/storage/
 docs/
 *.pdf
 test-results/
+apps/web/public/logo.jpg

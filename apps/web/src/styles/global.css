@@ -123,8 +123,7 @@ h3 {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background-color: rgba(255, 255, 255, 0.92);
-  border: 1px dashed rgba(50, 67, 158, 0.45);
+  background-color: #ffffff;
   color: var(--color-primary);
   display: inline-flex;
   align-items: center;
@@ -1335,4 +1334,10 @@ h3 {
   .page-content {
     padding: 12px;
   }
+}
+
+.sidebar-logo-slot img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
 }
