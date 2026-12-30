@@ -24,7 +24,7 @@ import {
   completeIdempotencyKey,
   hashRequestPayload,
 } from '../../lib/idempotency.js';
-import { toNum } from '../../lib/pagination.js';
+import { normalizeFreeText, toNum } from '../../lib/pagination.js';
 import {
   canSeeUnpublishedOrg,
   isImsAdmin,
@@ -237,6 +237,8 @@ export class DocumentsService {
     const { revisions, requests, openRequestId } = await this.repo.loadVisibleRevisionsAndRequests(
       this.db,
       docId,
+      divisionId,
+      departmentId,
       user,
     );
 
@@ -295,6 +297,21 @@ export class DocumentsService {
     };
   }
 
+  private throwOpenRequestConflict(
+    user: CurrentUser,
+    openReq: { id: string; requested_by: string },
+    divisionId: number,
+    departmentId: number,
+  ): never {
+    const canSeeOpen = canSeeUnpublishedOrg(user, toNum(openReq.requested_by), divisionId, departmentId);
+    throw new AppError(
+      409,
+      'OPEN_REQUEST_EXISTS',
+      'This document already has a request under review.',
+      canSeeOpen ? [{ requestId: toNum(openReq.id) }] : [],
+    );
+  }
+
   async editRevision(
     user: CurrentUser,
     docId: number,
@@ -309,9 +326,32 @@ export class DocumentsService {
 
     try {
       return await this.db.transaction().execute(async (tx) => {
+        const doc = await this.repo.findDocumentForUpdate(tx, docId);
+        if (!doc) {
+          throw new AppError(404, 'NOT_FOUND', 'Document not found.');
+        }
+
         const rev = await this.repo.findRevisionForUpdate(tx, docId, revId);
         if (!rev || toNum(rev.created_by) !== user.id) {
           throw new AppError(404, 'NOT_FOUND', 'Revision not found.');
+        }
+
+        if (doc.state === 'DELETED') {
+          throw new AppError(
+            409,
+            'INVALID_STATE_TRANSITION',
+            'Revisions on a deleted document cannot be edited.',
+          );
+        }
+
+        const openReq = await this.repo.findOpenRequestForDocument(tx, docId);
+        if (openReq) {
+          this.throwOpenRequestConflict(
+            user,
+            openReq,
+            toNum(doc.division_id),
+            toNum(doc.department_id),
+          );
         }
 
         if (rev.status !== 'DRAFT' && rev.status !== 'REJECTED') {
@@ -474,13 +514,21 @@ export class DocumentsService {
         throw new AppError(404, 'NOT_FOUND', 'Revision not found.');
       }
 
-      const openReq = await this.repo.findOpenRequestForDocument(tx, docId);
-      if (openReq) {
+      if (doc.state === 'DELETED') {
         throw new AppError(
           409,
-          'OPEN_REQUEST_EXISTS',
-          'This document already has a request under review.',
-          [{ requestId: toNum(openReq.id) }],
+          'INVALID_STATE_TRANSITION',
+          'Deleted documents cannot be resubmitted.',
+        );
+      }
+
+      const openReq = await this.repo.findOpenRequestForDocument(tx, docId);
+      if (openReq) {
+        this.throwOpenRequestConflict(
+          user,
+          openReq,
+          toNum(doc.division_id),
+          toNum(doc.department_id),
         );
       }
 
@@ -645,12 +693,7 @@ export class DocumentsService {
 
         const openReq = await this.repo.findOpenRequestForDocument(tx, docId);
         if (openReq) {
-          throw new AppError(
-            409,
-            'OPEN_REQUEST_EXISTS',
-            'This document already has a request under review.',
-            [{ requestId: toNum(openReq.id) }],
-          );
+          this.throwOpenRequestConflict(user, openReq, divisionId, departmentId);
         }
 
         const unfinished = await this.repo.findUnfinishedRevisionForDocument(tx, docId);
@@ -742,7 +785,7 @@ export class DocumentsService {
     idempotencyKey: string,
     meta: RequestMeta,
   ): Promise<{ statusCode: number; body: SubmitDocumentResponseDto }> {
-    const reason = (rawReason ?? '').trim();
+    const reason = normalizeFreeText(rawReason);
     const requestHash = hashRequestPayload({
       docId,
       reason,
@@ -798,11 +841,15 @@ export class DocumentsService {
 
       const openReq = await this.repo.findOpenRequestForDocument(tx, docId);
       if (openReq) {
+        this.throwOpenRequestConflict(user, openReq, divisionId, departmentId);
+      }
+
+      const unfinished = await this.repo.findUnfinishedRevisionForDocument(tx, docId);
+      if (unfinished) {
         throw new AppError(
           409,
-          'OPEN_REQUEST_EXISTS',
-          'This document already has a request under review.',
-          [{ requestId: toNum(openReq.id) }],
+          'CONFLICT',
+          'This document has an unfinished draft or rejected revision. Resolve it before requesting deletion.',
         );
       }
 

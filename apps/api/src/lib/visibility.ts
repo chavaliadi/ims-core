@@ -148,3 +148,39 @@ export function buildRevisionVisibilitySql(
     eb.or(ownerOrApprover),
   ]);
 }
+
+export function buildRequestVisibilitySql(
+  eb: ExpressionBuilder<Database, 'documents' | 'approval_requests'>,
+  user: CurrentUser,
+) {
+  if (isImsAdmin(user)) {
+    return eb.lit<SqlBool>(true);
+  }
+
+  const clauses: Array<ReturnType<typeof eb.and>> = [
+    eb.and([eb('approval_requests.requested_by', '=', String(user.id))]),
+  ];
+
+  if (user.roles.includes('HOD')) {
+    for (const scope of user.approverScopes) {
+      if (scope.level === 'HOD' && scope.departmentId !== null) {
+        clauses.push(
+          eb.and([
+            eb('documents.division_id', '=', String(scope.divisionId)),
+            eb('documents.department_id', '=', String(scope.departmentId)),
+          ]),
+        );
+      }
+    }
+  }
+
+  if (user.roles.includes('MR')) {
+    for (const scope of user.approverScopes) {
+      if (scope.level === 'MR') {
+        clauses.push(eb.and([eb('documents.division_id', '=', String(scope.divisionId))]));
+      }
+    }
+  }
+
+  return eb.or(clauses);
+}

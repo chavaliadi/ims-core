@@ -185,6 +185,18 @@ export class ApproverMappingsRepository {
       .execute();
   }
 
+  async isActiveImsAdmin(db: DbClient, userId: number): Promise<boolean> {
+    const row = await db
+      .selectFrom('users as u')
+      .innerJoin('user_roles as ur', 'ur.user_id', 'u.id')
+      .select('u.id')
+      .where('u.id', '=', String(userId))
+      .where('u.is_active', '=', true)
+      .where('ur.role', '=', 'IMS_ADMIN')
+      .executeTakeFirst();
+    return Boolean(row);
+  }
+
   async isUserMapped(
     db: DbClient,
     userId: number,
@@ -196,16 +208,21 @@ export class ApproverMappingsRepository {
       .selectFrom('approver_mappings as am')
       .innerJoin('users as u', 'u.id', 'am.user_id')
       .innerJoin('user_roles as ur', 'ur.user_id', 'u.id')
+      .innerJoin('divisions as dv', 'dv.id', 'am.division_id')
+      .leftJoin('departments as d', 'd.id', 'am.department_id')
       .select('am.id')
       .where('am.user_id', '=', String(userId))
       .where('am.level', '=', level)
       .where('am.division_id', '=', String(divisionId))
       .where('am.is_active', '=', true)
       .where('u.is_active', '=', true)
-      .where('ur.role', '=', level);
+      .where('ur.role', '=', level)
+      .where('dv.is_active', '=', true);
 
     if (level === 'HOD') {
-      q = q.where('am.department_id', '=', String(departmentId as number));
+      q = q
+        .where('am.department_id', '=', String(departmentId as number))
+        .where('d.is_active', '=', true);
     } else {
       q = q.where('am.department_id', 'is', null);
     }
@@ -237,16 +254,19 @@ export class ApproverMappingsRepository {
       .selectFrom('approver_mappings as am')
       .innerJoin('users as u', 'u.id', 'am.user_id')
       .innerJoin('user_roles as ur', 'ur.user_id', 'u.id')
+      .innerJoin('divisions as dv', 'dv.id', 'am.division_id')
+      .leftJoin('departments as d', 'd.id', 'am.department_id')
       .select('am.user_id')
       .where('am.level', '=', level)
       .where('am.division_id', '=', String(divisionId))
       .where('am.is_active', '=', true)
       .where('u.is_active', '=', true)
       .where('ur.role', '=', level)
+      .where('dv.is_active', '=', true)
       .where('am.user_id', '!=', String(excludeUserId));
 
     if (level === 'HOD') {
-      q = q.where('am.department_id', '=', String(departmentId));
+      q = q.where('am.department_id', '=', String(departmentId)).where('d.is_active', '=', true);
     } else {
       q = q.where('am.department_id', 'is', null);
     }

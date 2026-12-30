@@ -96,6 +96,7 @@ export class AuthRepository {
         .where('am.user_id', '=', user.id)
         .where('am.is_active', '=', true)
         .where('dv.is_active', '=', true)
+        .where((eb) => eb.or([eb('am.level', '=', 'MR'), eb('d.is_active', '=', true)]))
         .orderBy('am.level', 'asc')
         .orderBy('dv.code', 'asc')
         .execute(),

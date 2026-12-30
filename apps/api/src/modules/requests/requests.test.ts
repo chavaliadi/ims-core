@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   buildPdfBuffer,
   createTestContext,
@@ -14,17 +14,14 @@ describe('requests approval state machine', () => {
   let ctx: TestContext;
   let org: BasicOrgFixture;
 
-  beforeAll(async () => {
-    ctx = await createTestContext();
-  });
-
-  afterAll(async () => {
-    await ctx.cleanup();
-  });
-
   beforeEach(async () => {
+    ctx = await createTestContext();
     await truncateAllTables(ctx.ownerPool);
     org = await seedBasicOrg(ctx.ownerPool);
+  });
+
+  afterEach(async () => {
+    await ctx.cleanup();
   });
 
   async function uploadAndSubmit(agentEmail: string, title = 'Controlled SOP') {
@@ -210,13 +207,161 @@ describe('requests approval state machine', () => {
     expect(selfApprove.status).toBe(403);
     expect(selfApprove.body.error.code).toBe('SELF_APPROVAL_NOT_ALLOWED');
 
-    // HOD mapped to B9/Process cannot approve S1/Mines document.
+    // HOD mapped to B9/Process cannot see or probe S1/Mines request (404 regardless of version).
     const otherHod = await signInAs(ctx.app, 'otherhod@test.local');
-    const unmapped = await otherHod
+    const unmappedMatch = await otherHod
       .post(`/api/v1/requests/${requestId}/approve`)
       .send({ version: 1, remarks: 'Wrong dept' });
-    expect(unmapped.status).toBe(403);
-    expect(unmapped.body.error.code).toBe('APPROVER_NOT_MAPPED');
+    expect(unmappedMatch.status).toBe(404);
+    const unmappedStale = await otherHod
+      .post(`/api/v1/requests/${requestId}/approve`)
+      .send({ version: 99, remarks: 'Probe version' });
+    expect(unmappedStale.status).toBe(404);
+
+    // MR mapped to S1 cannot approve at PENDING_HOD stage (403 FORBIDDEN).
+    const mr = await signInAs(ctx.app, 'mr@test.local');
+    const wrongStage = await mr
+      .post(`/api/v1/requests/${requestId}/approve`)
+      .send({ version: 1, remarks: 'Too early' });
+    expect(wrongStage.status).toBe(403);
+    expect(wrongStage.body.error.code).toBe('FORBIDDEN');
+
+    // Blank zero-width-space rejection remarks rejected with 422 REMARKS_REQUIRED.
+    const hod2 = await signInAs(ctx.app, 'hod2@test.local');
+    const zwspReject = await hod2
+      .post(`/api/v1/requests/${requestId}/reject`)
+      .send({ version: 1, remarks: '\u200B  \uFEFF' });
+    expect(zwspReject.status).toBe(422);
+    expect(zwspReject.body.error.code).toBe('REMARKS_REQUIRED');
+  });
+
+  it('blocks deletion while draft exists, hides pending deletion from outsiders, and blocks deactivated dept approval', async () => {
+    const user = await signInAs(ctx.app, 'user@test.local');
+    const other = await signInAs(ctx.app, 'other@test.local');
+    const hod = await signInAs(ctx.app, 'hod@test.local');
+    const mr = await signInAs(ctx.app, 'mr@test.local');
+    const admin = await signInAs(ctx.app, 'admin@test.local');
+
+    // Publish doc.
+    const { docId, requestId } = await uploadAndSubmit('user@test.local', 'Deletion Guard Doc');
+    await hod.post(`/api/v1/requests/${requestId}/approve`).send({ version: 1 });
+    await mr.post(`/api/v1/requests/${requestId}/approve`).send({ version: 2 });
+    await admin.post(`/api/v1/requests/${requestId}/approve`).send({ version: 3 });
+
+    // Create amendment draft -> deletion request must be blocked with 409.
+    const amend = await user
+      .post(`/api/v1/documents/${docId}/amendments`)
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Pending Draft Amendment')
+      .field('reason', 'Draft change')
+      .attach('file', buildPdfBuffer('AMD'), { filename: 'amd.pdf', contentType: 'application/pdf' });
+    expect(amend.status).toBe(201);
+
+    const blockedDel = await user
+      .post(`/api/v1/documents/${docId}/deletion-requests`)
+      .set('Idempotency-Key', newIdempotencyKey())
+      .send({ reason: 'Try delete while draft exists' });
+    expect(blockedDel.status).toBe(409);
+
+    // Submit amendment -> edit during open request must be blocked; outsider sees openRequest: null.
+    const subAmend = await user
+      .post(`/api/v1/documents/${docId}/submit`)
+      .set('Idempotency-Key', newIdempotencyKey())
+      .send({ revisionId: amend.body.revision.id, version: 1 });
+    expect(subAmend.status).toBe(201);
+
+    const editDuringReview = await user
+      .patch(`/api/v1/documents/${docId}/revisions/${amend.body.revision.id}`)
+      .send({ title: 'Edited In Review', version: 2 });
+    expect(editDuringReview.status).toBe(409);
+
+    const otherList = await other.get('/api/v1/documents?status=PUBLISHED');
+    const publishedItem = otherList.body.data.find((d: { id: number }) => d.id === docId);
+    expect(publishedItem.openRequest).toBeNull();
+
+    // Reject amendment so no unfinished request blocks, then create deletion request and check visibility.
+    await hod
+      .post(`/api/v1/requests/${subAmend.body.requestId}/reject`)
+      .send({ version: 1, remarks: 'Drop amendment' });
+
+    // Simulate deleted state directly via owner pool and verify submit cannot resurrect it.
+    await ctx.ownerPool.query(
+      `UPDATE documents SET state = 'DELETED', deleted_at = now() WHERE id = $1`,
+      [docId],
+    );
+    const resurrect = await user
+      .post(`/api/v1/documents/${docId}/submit`)
+      .set('Idempotency-Key', newIdempotencyKey())
+      .send({ revisionId: amend.body.revision.id, version: 3 });
+    expect(resurrect.status).toBe(409);
+    expect(resurrect.body.error.code).toBe('INVALID_STATE_TRANSITION');
+
+    // Separate published doc with pending deletion request: invisible to unrelated user across all routes.
+    const { docId: delDocId, requestId: pubReqId } = await uploadAndSubmit(
+      'user@test.local',
+      'Secret Deletion Target',
+    );
+    await hod.post(`/api/v1/requests/${pubReqId}/approve`).send({ version: 1 });
+    await mr.post(`/api/v1/requests/${pubReqId}/approve`).send({ version: 2 });
+    await admin.post(`/api/v1/requests/${pubReqId}/approve`).send({ version: 3 });
+
+    const delReq = await user
+      .post(`/api/v1/documents/${delDocId}/deletion-requests`)
+      .set('Idempotency-Key', newIdempotencyKey())
+      .send({ reason: 'Confidential regulatory reason' });
+    expect(delReq.status).toBe(201);
+
+    const otherDetail = await other.get(`/api/v1/documents/${delDocId}`);
+    expect(otherDetail.status).toBe(200);
+    expect(otherDetail.body.openRequestId).toBeNull();
+    expect(
+      otherDetail.body.requests.some((r: { type: string }) => r.type === 'DELETION'),
+    ).toBe(false);
+    expect((await other.get('/api/v1/documents?status=UNDER_REVIEW')).body.total).toBe(0);
+    expect((await other.get('/api/v1/reports/pending')).body.total).toBe(0);
+
+    // Deactivating the department blocks both detail GET and approve POST consistently.
+    await admin.patch(`/api/v1/setup/departments/${org.departmentId}`).send({ isActive: false });
+    expect((await hod.get(`/api/v1/requests/${delReq.body.requestId}`)).status).toBe(404);
+    expect(
+      (await hod.post(`/api/v1/requests/${delReq.body.requestId}/approve`).send({ version: 1 }))
+        .status,
+    ).toBe(404);
+  });
+
+  it('re-checks IMS_ADMIN active role inside the decision transaction against TOCTOU revocation', async () => {
+    const { requestId } = await uploadAndSubmit('user@test.local', 'Admin TOCTOU Doc');
+    const hod = await signInAs(ctx.app, 'hod@test.local');
+    const mr = await signInAs(ctx.app, 'mr@test.local');
+    await hod.post(`/api/v1/requests/${requestId}/approve`).send({ version: 1 });
+    await mr.post(`/api/v1/requests/${requestId}/approve`).send({ version: 2 });
+
+    // Direct call simulating a stale CurrentUser loaded before role revocation.
+    const { ApproverMappingsRepository } = await import('../approver-mappings/approver-mappings.repository.js');
+    const { NotificationsRepository } = await import('../notifications/notifications.repository.js');
+    const { RequestsRepository } = await import('./requests.repository.js');
+    const { RequestsService } = await import('./requests.service.js');
+    const { AuthRepository } = await import('../auth/auth.repository.js');
+
+    const authRepo = new AuthRepository();
+    const staleAdmin = await authRepo.loadCurrentUser(ctx.appDb.db, org.adminId);
+    expect(staleAdmin).not.toBeNull();
+
+    await ctx.ownerPool.query(
+      `DELETE FROM user_roles WHERE user_id = $1 AND role = 'IMS_ADMIN'`,
+      [org.adminId],
+    );
+
+    const reqService = new RequestsService(
+      ctx.appDb.db,
+      new RequestsRepository(),
+      new ApproverMappingsRepository(),
+      new NotificationsRepository(),
+    );
+
+    await expect(
+      reqService.approve(staleAdmin!, requestId, { version: 3, remarks: 'Stale' }, {}),
+    ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
   });
 
   it('requires remarks on reject and allows revise and resubmit restarting at HOD', async () => {

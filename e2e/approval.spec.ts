@@ -57,7 +57,10 @@ test('full lifecycle: upload -> publish -> amend -> delete, plus reject and resu
 
   // 1. Upload and submit primary document as Demo User.
   await signInAs(page, 'User (Mines)');
-  await page.getByRole('link', { name: 'Upload Document' }).click();
+  await page
+    .getByRole('complementary', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Upload Document' })
+    .click();
   await page.getByLabel(/Document Title/).fill(primaryTitle);
   await page.getByLabel(/Section/).selectOption({ index: 1 });
   await page.getByLabel(/Standard/).selectOption({ index: 1 });
@@ -116,7 +119,10 @@ test('full lifecycle: upload -> publish -> amend -> delete, plus reject and resu
 
   // 7. Reject and resubmit flow.
   await signInAs(page, 'User (Mines)');
-  await page.getByRole('link', { name: 'Upload Document' }).click();
+  await page
+    .getByRole('complementary', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Upload Document' })
+    .click();
   await page.getByLabel(/Document Title/).fill(rejectTitle);
   await page.getByLabel(/Section/).selectOption({ index: 1 });
   await page.getByLabel(/Standard/).selectOption({ index: 1 });

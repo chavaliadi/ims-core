@@ -126,4 +126,52 @@ describe('reports module', () => {
     const ownerPending = await user.get('/api/v1/reports/pending');
     expect(ownerPending.body.total).toBe(1);
   });
+
+  it('hides deleted documents in deleted report from unrelated users in the same division', async () => {
+    const user = await signInAs(ctx.app, 'user@test.local');
+    const hod = await signInAs(ctx.app, 'hod@test.local');
+    const mr = await signInAs(ctx.app, 'mr@test.local');
+    const admin = await signInAs(ctx.app, 'admin@test.local');
+
+    const up = await user
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Private Deleted Doc')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer('DEL'), { filename: 'del.pdf', contentType: 'application/pdf' });
+    const sub = await user
+      .post(`/api/v1/documents/${up.body.id}/submit`)
+      .set('Idempotency-Key', newIdempotencyKey())
+      .send({ revisionId: up.body.revision.id, version: 1 });
+    await hod.post(`/api/v1/requests/${sub.body.requestId}/approve`).send({ version: 1 });
+    await mr.post(`/api/v1/requests/${sub.body.requestId}/approve`).send({ version: 2 });
+    await admin.post(`/api/v1/requests/${sub.body.requestId}/approve`).send({ version: 3 });
+
+    const delReq = await user
+      .post(`/api/v1/documents/${up.body.id}/deletion-requests`)
+      .set('Idempotency-Key', newIdempotencyKey())
+      .send({ reason: 'Confidential audit removal' });
+    await hod.post(`/api/v1/requests/${delReq.body.requestId}/approve`).send({ version: 1 });
+    await mr.post(`/api/v1/requests/${delReq.body.requestId}/approve`).send({ version: 2 });
+    await admin.post(`/api/v1/requests/${delReq.body.requestId}/approve`).send({ version: 3 });
+
+    const peerRes = await ctx.ownerPool.query<{ id: string }>(
+      `INSERT INTO users (email, full_name, is_active) VALUES ('delpeer@test.local', 'Del Peer', true) RETURNING id`,
+    );
+    const peerId = Number(peerRes.rows[0]?.id);
+    await ctx.ownerPool.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'USER')`, [
+      peerId,
+    ]);
+    await ctx.ownerPool.query(
+      `INSERT INTO user_assignments (user_id, section_id) VALUES ($1, $2)`,
+      [peerId, org.sectionId],
+    );
+
+    const peer = await signInAs(ctx.app, 'delpeer@test.local');
+    expect((await peer.get('/api/v1/reports/deleted')).body.total).toBe(0);
+    expect((await user.get('/api/v1/reports/deleted')).body.total).toBe(1);
+    expect((await admin.get('/api/v1/reports/deleted')).body.total).toBe(1);
+  });
 });

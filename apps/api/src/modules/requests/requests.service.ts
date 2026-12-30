@@ -13,7 +13,7 @@ import type {
 import type { Database } from '../../db/types.js';
 import { AppError } from '../../lib/errors.js';
 import { writeAuditLog } from '../../lib/audit.js';
-import { todayInIST, toNum } from '../../lib/pagination.js';
+import { normalizeFreeText, todayInIST, toNum } from '../../lib/pagination.js';
 import {
   canSeeUnpublishedOrg,
   isImsAdmin,
@@ -140,6 +140,10 @@ export class RequestsService {
       if (!isImsAdmin(user)) {
         throw new AppError(403, 'FORBIDDEN', 'Only an IMS Admin can act at this stage.');
       }
+      const stillAdmin = await this.approverRepo.isActiveImsAdmin(tx, user.id);
+      if (!stillAdmin) {
+        throw new AppError(403, 'FORBIDDEN', 'Only an active IMS Admin can act at this stage.');
+      }
       return;
     }
 
@@ -187,12 +191,12 @@ export class RequestsService {
       const revId = toNum(reqRow.revision_id);
 
       const hasOrgVisibility = canSeeUnpublishedOrg(user, requestedBy, divisionId, departmentId);
+      if (!hasOrgVisibility) {
+        throw new AppError(404, 'NOT_FOUND', 'Request not found.');
+      }
 
-      // Concurrent/stale check: if caller is authorized to know this document exists and version/state changed, return 409.
+      // Concurrent/stale check: authorized viewers sending a stale version or acting on a terminal request receive 409.
       if (!isPendingStatus(reqRow.status) || reqRow.version !== input.version) {
-        if (!hasOrgVisibility) {
-          throw new AppError(404, 'NOT_FOUND', 'Request not found.');
-        }
         throw new AppError(
           409,
           'STALE_VERSION',
@@ -334,7 +338,7 @@ export class RequestsService {
     input: RejectRequestBody,
     meta: RequestMeta,
   ): Promise<RejectRequestResponseDto> {
-    const remarks = (input.remarks ?? '').trim();
+    const remarks = normalizeFreeText(input.remarks);
 
     return this.db.transaction().execute(async (tx) => {
       const reqRow = await this.repo.lockRequestForDecision(tx, requestId);
@@ -353,11 +357,11 @@ export class RequestsService {
       const revId = toNum(reqRow.revision_id);
 
       const hasOrgVisibility = canSeeUnpublishedOrg(user, requestedBy, divisionId, departmentId);
+      if (!hasOrgVisibility) {
+        throw new AppError(404, 'NOT_FOUND', 'Request not found.');
+      }
 
       if (!isPendingStatus(reqRow.status) || reqRow.version !== input.version) {
-        if (!hasOrgVisibility) {
-          throw new AppError(404, 'NOT_FOUND', 'Request not found.');
-        }
         throw new AppError(
           409,
           'STALE_VERSION',

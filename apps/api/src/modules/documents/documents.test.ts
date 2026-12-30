@@ -289,4 +289,21 @@ describe('documents module', () => {
     expect(submit.body.error.code).toBe('NO_APPROVER_MAPPED');
     expect(submit.body.error.details[0].level).toBe('MR');
   });
+
+  it('rejects null-byte upload filenames with 400 INVALID_FILE instead of 500', async () => {
+    const user = await signInAs(ctx.app, 'user@test.local');
+    const res = await user
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Null Byte Filename')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer('NB'), {
+        filename: 'evil.exe\x00.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_FILE');
+  });
 });

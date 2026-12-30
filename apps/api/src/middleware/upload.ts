@@ -45,8 +45,12 @@ function sanitizeOriginalFilename(rawName: string, expectedExt: string): string 
   if (cleaned.length === 0) {
     return `document${expectedExt}`;
   }
-  const truncated = cleaned.length > 180 ? cleaned.slice(0, 180) : cleaned;
-  return truncated;
+  if (cleaned.length <= 180) {
+    return cleaned;
+  }
+  const stemMax = 180 - expectedExt.length;
+  const stem = cleaned.slice(0, Math.max(1, stemMax)).replace(/\.+$/, '');
+  return `${stem}${expectedExt}`;
 }
 
 function buildStorageKey(ext: string): string {
@@ -124,6 +128,14 @@ export function createUploadMiddleware(
             return;
           }
           next(new AppError(400, 'INVALID_FILE', 'File upload rejected.'));
+          return;
+        }
+        if (
+          uploadErr instanceof Error &&
+          (uploadErr.message.includes('Malformed part header') ||
+            uploadErr.message.includes('Unexpected end of form'))
+        ) {
+          next(new AppError(400, 'INVALID_FILE', 'Malformed file upload request.'));
           return;
         }
         next(uploadErr);

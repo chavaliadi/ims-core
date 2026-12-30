@@ -60,3 +60,7 @@ export function todayInIST(): string {
     day: '2-digit',
   }).format(new Date());
 }
+
+export function normalizeFreeText(value: string | undefined): string {
+  return (value ?? '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+}

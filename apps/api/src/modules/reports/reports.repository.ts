@@ -10,7 +10,8 @@ import type {
 import type { DbClient } from '../../db/client.js';
 import { escapeLikePattern, parseSort, toNum, toOffset } from '../../lib/pagination.js';
 import {
-  buildRevisionVisibilitySql,
+  buildDocumentVisibilitySql,
+  buildRequestVisibilitySql,
   isImsAdmin,
   userScopedDivisionIds,
 } from '../../lib/visibility.js';
@@ -146,16 +147,16 @@ export class ReportsRepository {
     );
 
     let base = db
-      .selectFrom('approval_requests as ar')
-      .innerJoin('documents', 'documents.id', 'ar.document_id')
-      .innerJoin('document_revisions', 'document_revisions.id', 'ar.revision_id')
+      .selectFrom('approval_requests')
+      .innerJoin('documents', 'documents.id', 'approval_requests.document_id')
+      .innerJoin('document_revisions', 'document_revisions.id', 'approval_requests.revision_id')
       .innerJoin('divisions as dv', 'dv.id', 'documents.division_id')
       .innerJoin('departments as dp', 'dp.id', 'documents.department_id')
       .innerJoin('sections as s', 's.id', 'documents.section_id')
       .innerJoin('categories as c', 'c.id', 'documents.category_id')
-      .innerJoin('users as u', 'u.id', 'ar.requested_by')
-      .where('ar.status', 'in', ['PENDING_HOD', 'PENDING_MR', 'PENDING_IMS'])
-      .where((eb) => buildRevisionVisibilitySql(eb, user));
+      .innerJoin('users as u', 'u.id', 'approval_requests.requested_by')
+      .where('approval_requests.status', 'in', ['PENDING_HOD', 'PENDING_MR', 'PENDING_IMS'])
+      .where((eb) => buildRequestVisibilitySql(eb, user));
 
     if (!admin) base = base.where('documents.division_id', 'in', divisionIds);
     if (query.divisionId !== undefined) {
@@ -189,21 +190,21 @@ export class ReportsRepository {
 
     let dataQuery = base
       .select([
-        'ar.id as request_id',
+        'approval_requests.id as request_id',
         'documents.id as document_id',
         'document_revisions.document_code',
         'document_revisions.title',
-        'ar.type as request_type',
-        'ar.status',
+        'approval_requests.type as request_type',
+        'approval_requests.status',
         'dv.name as division_name',
         'dp.name as department_name',
         's.name as section_name',
         'c.name as category_name',
         'u.full_name as requested_by_name',
-        'ar.created_at',
+        'approval_requests.created_at',
       ])
-      .orderBy(sort.column, sort.direction)
-      .orderBy('ar.id', 'desc');
+      .orderBy(sort.column === 'ar.created_at' ? 'approval_requests.created_at' : sort.column, sort.direction)
+      .orderBy('approval_requests.id', 'desc');
 
     if (paginated) {
       dataQuery = dataQuery.limit(query.pageSize).offset(toOffset(query.page, query.pageSize));
@@ -263,7 +264,8 @@ export class ReportsRepository {
       .innerJoin('sections as s', 's.id', 'documents.section_id')
       .innerJoin('standards as st', 'st.id', 'documents.standard_id')
       .innerJoin('categories as c', 'c.id', 'documents.category_id')
-      .where('documents.state', '=', 'DELETED');
+      .where('documents.state', '=', 'DELETED')
+      .where((eb) => buildDocumentVisibilitySql(eb, user));
 
     if (!admin) base = base.where('documents.division_id', 'in', divisionIds);
     if (query.divisionId !== undefined) {

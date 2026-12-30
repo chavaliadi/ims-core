@@ -12,7 +12,9 @@ import type { DbClient } from '../../db/client.js';
 import { escapeLikePattern, parseSort, toNum, toOffset } from '../../lib/pagination.js';
 import {
   buildDocumentVisibilitySql,
+  buildRequestVisibilitySql,
   buildRevisionVisibilitySql,
+  canSeeUnpublishedOrg,
 } from '../../lib/visibility.js';
 
 export interface DocumentRowForAuth {
@@ -100,7 +102,22 @@ export class DocumentsRepository {
         .where('documents.state', '!=', 'DELETED')
         .where((eb) => buildRevisionVisibilitySql(eb, user));
     } else if (query.status === 'UNDER_REVIEW') {
-      base = base.where((eb) => buildRevisionVisibilitySql(eb, user));
+      base = base
+        .where((eb) => buildRevisionVisibilitySql(eb, user))
+        .where((eb) =>
+          eb.exists(
+            eb
+              .selectFrom('approval_requests')
+              .select('approval_requests.id')
+              .whereRef('approval_requests.document_id', '=', 'documents.id')
+              .where('approval_requests.status', 'in', [
+                'PENDING_HOD',
+                'PENDING_MR',
+                'PENDING_IMS',
+              ])
+              .where((reb) => buildRequestVisibilitySql(reb, user)),
+          ),
+        );
     } else {
       base = base
         .where('documents.state', '=', 'DELETED')
@@ -196,7 +213,7 @@ export class DocumentsRepository {
     const [openRequests, actionRows] = await Promise.all([
       db
         .selectFrom('approval_requests')
-        .select(['id', 'document_id', 'type', 'status'])
+        .select(['id', 'document_id', 'type', 'status', 'requested_by'])
         .where('document_id', 'in', docIds)
         .where('status', 'in', ['PENDING_HOD', 'PENDING_MR', 'PENDING_IMS'])
         .execute(),
@@ -218,13 +235,26 @@ export class DocumentsRepository {
         .execute(),
     ]);
 
+    const orgByDoc = new Map(
+      rows.map((r) => [
+        r.id,
+        { divisionId: toNum(r.division_id), departmentId: toNum(r.department_id) },
+      ]),
+    );
+
     const openByDoc = new Map<string, DocumentListItemDto['openRequest']>();
     for (const req of openRequests) {
-      openByDoc.set(req.document_id, {
-        id: toNum(req.id),
-        type: req.type,
-        status: req.status,
-      });
+      const org = orgByDoc.get(req.document_id);
+      if (
+        org &&
+        canSeeUnpublishedOrg(user, toNum(req.requested_by), org.divisionId, org.departmentId)
+      ) {
+        openByDoc.set(req.document_id, {
+          id: toNum(req.id),
+          type: req.type,
+          status: req.status,
+        });
+      }
     }
 
     const approvalsByRev = new Map<string, DocumentListItemDto['lastApprovals']>();
@@ -317,10 +347,13 @@ export class DocumentsRepository {
   async findOpenRequestForDocument(
     db: DbClient,
     docId: number,
-  ): Promise<{ id: string; type: 'NEW' | 'AMENDMENT' | 'DELETION'; status: string } | undefined> {
+  ): Promise<
+    | { id: string; type: 'NEW' | 'AMENDMENT' | 'DELETION'; status: string; requested_by: string }
+    | undefined
+  > {
     return db
       .selectFrom('approval_requests')
-      .select(['id', 'type', 'status'])
+      .select(['id', 'type', 'status', 'requested_by'])
       .where('document_id', '=', String(docId))
       .where('status', 'in', ['PENDING_HOD', 'PENDING_MR', 'PENDING_IMS'])
       .executeTakeFirst();
@@ -644,6 +677,8 @@ export class DocumentsRepository {
   async loadVisibleRevisionsAndRequests(
     db: DbClient,
     docId: number,
+    divisionId: number,
+    departmentId: number,
     user: CurrentUser,
   ): Promise<{
     revisions: RevisionSummaryDto[];
@@ -724,7 +759,11 @@ export class DocumentsRepository {
       .orderBy('ar.id', 'desc')
       .execute();
 
-    const visibleRequests = requestRows.filter((r) => visibleRevIds.has(toNum(r.revision_id)));
+    const visibleRequests = requestRows.filter(
+      (r) =>
+        visibleRevIds.has(toNum(r.revision_id)) &&
+        canSeeUnpublishedOrg(user, toNum(r.requested_by), divisionId, departmentId),
+    );
 
     const reqIds = visibleRequests.map((r) => r.id);
     const actionRows =
@@ -777,11 +816,10 @@ export class DocumentsRepository {
       actions: actionsByReq.get(r.id) ?? [],
     }));
 
-    const openReq = requestRows.find((r) =>
+    const openReq = visibleRequests.find((r) =>
       ['PENDING_HOD', 'PENDING_MR', 'PENDING_IMS'].includes(r.status),
     );
-    const visibleOpenReqId =
-      openReq && visibleRevIds.has(toNum(openReq.revision_id)) ? toNum(openReq.id) : null;
+    const visibleOpenReqId = openReq ? toNum(openReq.id) : null;
 
     return { revisions, requests, openRequestId: visibleOpenReqId };
   }
