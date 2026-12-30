@@ -1,0 +1,292 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  buildElfBuffer,
+  buildPdfBuffer,
+  buildXlsxBuffer,
+  createTestContext,
+  newIdempotencyKey,
+  seedBasicOrg,
+  signInAs,
+  truncateAllTables,
+  type BasicOrgFixture,
+  type TestContext,
+} from '../../../test/helpers.js';
+
+describe('documents module', () => {
+  let ctx: TestContext;
+  let org: BasicOrgFixture;
+
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+
+  afterAll(async () => {
+    await ctx.cleanup();
+  });
+
+  beforeEach(async () => {
+    await truncateAllTables(ctx.ownerPool);
+    org = await seedBasicOrg(ctx.ownerPool);
+  });
+
+  it('assigns 20 unique sequential document numbers under 20 parallel creates', async () => {
+    const pUserRes = await ctx.ownerPool.query<{ id: string }>(
+      `INSERT INTO users (email, full_name, is_active) VALUES ('parallel@test.local', 'Parallel User', true) RETURNING id`,
+    );
+    const pUserId = Number(pUserRes.rows[0]?.id);
+    await ctx.ownerPool.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'USER')`, [
+      pUserId,
+    ]);
+    await ctx.ownerPool.query(
+      `INSERT INTO user_assignments (user_id, section_id) VALUES ($1, $2)`,
+      [pUserId, org.sectionId],
+    );
+
+    const user = await signInAs(ctx.app, 'parallel@test.local');
+    const pdf = buildPdfBuffer('PARALLEL');
+
+    const responses = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        user
+          .post('/api/v1/documents')
+          .set('Idempotency-Key', newIdempotencyKey())
+          .field('title', `Parallel Document ${i + 1}`)
+          .field('sectionId', String(org.sectionId))
+          .field('standardId', String(org.standardId))
+          .field('categoryId', String(org.categoryId))
+          .attach('file', pdf, { filename: `doc-${i + 1}.pdf`, contentType: 'application/pdf' }),
+      ),
+    );
+
+    for (const res of responses) {
+      expect(res.status).toBe(201);
+    }
+
+    const baseCodes = new Set(responses.map((r) => r.body.baseCode as string));
+    expect(baseCodes.size).toBe(20);
+  });
+
+  it('replays identical idempotency key and rejects reused key with different payload', async () => {
+    const user = await signInAs(ctx.app, 'user@test.local');
+    const pdf = buildPdfBuffer('IDEMPOTENT');
+    const key = newIdempotencyKey();
+
+    const first = await user
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', key)
+      .field('title', 'Idempotent Doc')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', pdf, { filename: 'same.pdf', contentType: 'application/pdf' });
+    expect(first.status).toBe(201);
+
+    const replay = await user
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', key)
+      .field('title', 'Idempotent Doc')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', pdf, { filename: 'same.pdf', contentType: 'application/pdf' });
+    expect(replay.status).toBe(201);
+    expect(replay.body.id).toBe(first.body.id);
+
+    const conflict = await user
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', key)
+      .field('title', 'Different Title')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', pdf, { filename: 'same.pdf', contentType: 'application/pdf' });
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
+  it('rejects renamed executable, mismatched extension, and unassigned section uploads', async () => {
+    const user = await signInAs(ctx.app, 'user@test.local');
+
+    const elfRes = await user
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Malware Disguised')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildElfBuffer(), { filename: 'fake.pdf', contentType: 'application/pdf' });
+    expect(elfRes.status).toBe(415);
+    expect(elfRes.body.error.code).toBe('UNSUPPORTED_FILE_TYPE');
+
+    const wrongExt = await user
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'PDF Named XLSX')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer(), {
+        filename: 'mismatch.xlsx',
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+    expect(wrongExt.status).toBe(415);
+
+    const wrongSection = await user
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Wrong Section')
+      .field('sectionId', String(org.otherSectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer(), { filename: 'ok.pdf', contentType: 'application/pdf' });
+    expect(wrongSection.status).toBe(403);
+    expect(wrongSection.body.error.code).toBe('SECTION_NOT_ASSIGNED');
+  });
+
+  it('prevents another user from seeing or downloading a draft via any route', async () => {
+    const owner = await signInAs(ctx.app, 'user@test.local');
+    const other = await signInAs(ctx.app, 'other@test.local');
+    const otherHod = await signInAs(ctx.app, 'otherhod@test.local');
+
+    const upload = await owner
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Confidential Draft')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer('SECRET DRAFT'), {
+        filename: 'secret.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(upload.status).toBe(201);
+    const docId = upload.body.id as number;
+    const revId = upload.body.revision.id as number;
+
+    // Owner can read draft and download file.
+    expect((await owner.get(`/api/v1/documents/${docId}`)).status).toBe(200);
+    expect((await owner.get(`/api/v1/documents/${docId}/revisions/${revId}/file`)).status).toBe(200);
+
+    // Unrelated user cannot see it in list, detail, file download, edit, or submit.
+    const otherList = await other.get('/api/v1/documents?status=DRAFT');
+    expect(otherList.status).toBe(200);
+    expect(otherList.body.data).toHaveLength(0);
+
+    expect((await other.get(`/api/v1/documents/${docId}`)).status).toBe(404);
+    expect((await other.get(`/api/v1/documents/${docId}/revisions/${revId}/file`)).status).toBe(404);
+    expect(
+      (
+        await other
+          .patch(`/api/v1/documents/${docId}/revisions/${revId}`)
+          .send({ title: 'Tampered', version: 1 })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await other
+          .post(`/api/v1/documents/${docId}/submit`)
+          .set('Idempotency-Key', newIdempotencyKey())
+          .send({ revisionId: revId, version: 1 })
+      ).status,
+    ).toBe(404);
+
+    // HOD of another department/division also cannot see or download it.
+    expect((await otherHod.get(`/api/v1/documents/${docId}`)).status).toBe(404);
+    expect((await otherHod.get(`/api/v1/documents/${docId}/revisions/${revId}/file`)).status).toBe(
+      404,
+    );
+  });
+
+  it('forces safe download headers: PDF inline/attachment, XLSX always attachment', async () => {
+    const owner = await signInAs(ctx.app, 'user@test.local');
+    const xlsxBuffer = await buildXlsxBuffer('Safe Sheet');
+
+    const pdfUpload = await owner
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Inline PDF')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer('INLINE'), {
+        filename: 'guide.pdf',
+        contentType: 'application/pdf',
+      });
+    const pdfRes = await owner.get(
+      `/api/v1/documents/${pdfUpload.body.id}/revisions/${pdfUpload.body.revision.id}/file?disposition=inline`,
+    );
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers['x-content-type-options']).toBe('nosniff');
+    expect(pdfRes.headers['content-disposition']).toMatch(/^inline;/);
+
+    const xlsxUpload = await owner
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Download XLSX')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', xlsxBuffer, {
+        filename: 'checklist.xlsx',
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+    expect(xlsxUpload.status).toBe(201);
+
+    const xlsxRes = await owner.get(
+      `/api/v1/documents/${xlsxUpload.body.id}/revisions/${xlsxUpload.body.revision.id}/file?disposition=inline`,
+    );
+    expect(xlsxRes.status).toBe(200);
+    expect(xlsxRes.headers['x-content-type-options']).toBe('nosniff');
+    expect(xlsxRes.headers['content-disposition']).toMatch(/^attachment;/);
+  });
+
+  it('prevents ims_app from updating, deleting, or truncating audit_logs', async () => {
+    const user = await signInAs(ctx.app, 'user@test.local');
+    await user
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Audit Guard Doc')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer('AUDIT'), { filename: 'a.pdf', contentType: 'application/pdf' });
+
+    await expect(
+      ctx.appDb.pool.query(`UPDATE audit_logs SET action = 'TAMPERED'`),
+    ).rejects.toThrow(/permission denied/i);
+
+    await expect(ctx.appDb.pool.query(`DELETE FROM audit_logs`)).rejects.toThrow(
+      /permission denied/i,
+    );
+
+    await expect(ctx.appDb.pool.query(`TRUNCATE TABLE audit_logs`)).rejects.toThrow(
+      /permission denied/i,
+    );
+  });
+
+  it('refuses submit with 422 NO_APPROVER_MAPPED when MR mapping is missing', async () => {
+    const user = await signInAs(ctx.app, 'user@test.local');
+    await ctx.ownerPool.query(
+      `UPDATE approver_mappings SET is_active = false WHERE level = 'MR' AND division_id = $1`,
+      [org.divisionId],
+    );
+
+    const upload = await user
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'No MR Doc')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer('NOMR'), { filename: 'nomr.pdf', contentType: 'application/pdf' });
+
+    const submit = await user
+      .post(`/api/v1/documents/${upload.body.id}/submit`)
+      .set('Idempotency-Key', newIdempotencyKey())
+      .send({ revisionId: upload.body.revision.id, version: 1 });
+
+    expect(submit.status).toBe(422);
+    expect(submit.body.error.code).toBe('NO_APPROVER_MAPPED');
+    expect(submit.body.error.details[0].level).toBe('MR');
+  });
+});
