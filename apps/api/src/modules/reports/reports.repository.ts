@@ -43,6 +43,7 @@ export class ReportsRepository {
     let base = db
       .selectFrom('documents')
       .innerJoin('document_revisions', 'document_revisions.id', 'documents.current_revision_id')
+      .innerJoin('files as f', 'f.id', 'document_revisions.file_id')
       .innerJoin('divisions as dv', 'dv.id', 'documents.division_id')
       .innerJoin('departments as dp', 'dp.id', 'documents.department_id')
       .innerJoin('sections as s', 's.id', 'documents.section_id')
@@ -83,8 +84,12 @@ export class ReportsRepository {
     let dataQuery = base
       .select([
         'documents.id as document_id',
+        'documents.doc_no',
+        'document_revisions.id as revision_id',
+        'f.mime_type',
         'document_revisions.document_code',
         'document_revisions.title',
+        'dv.code as division_code',
         'dv.name as division_name',
         'dp.name as department_name',
         's.name as section_name',
@@ -110,8 +115,12 @@ export class ReportsRepository {
     return {
       items: rows.map((r) => ({
         documentId: toNum(r.document_id),
+        revisionId: toNum(r.revision_id),
+        mimeType: r.mime_type,
+        docNo: r.doc_no,
         documentCode: r.document_code,
         title: r.title,
+        divisionCode: r.division_code,
         divisionName: r.division_name,
         departmentName: r.department_name,
         sectionName: r.section_name,
@@ -150,6 +159,7 @@ export class ReportsRepository {
       .selectFrom('approval_requests')
       .innerJoin('documents', 'documents.id', 'approval_requests.document_id')
       .innerJoin('document_revisions', 'document_revisions.id', 'approval_requests.revision_id')
+      .innerJoin('files as f', 'f.id', 'document_revisions.file_id')
       .innerJoin('divisions as dv', 'dv.id', 'documents.division_id')
       .innerJoin('departments as dp', 'dp.id', 'documents.department_id')
       .innerJoin('sections as s', 's.id', 'documents.section_id')
@@ -192,10 +202,14 @@ export class ReportsRepository {
       .select([
         'approval_requests.id as request_id',
         'documents.id as document_id',
+        'documents.doc_no',
+        'document_revisions.id as revision_id',
+        'f.mime_type',
         'document_revisions.document_code',
         'document_revisions.title',
         'approval_requests.type as request_type',
         'approval_requests.status',
+        'dv.code as division_code',
         'dv.name as division_name',
         'dp.name as department_name',
         's.name as section_name',
@@ -219,10 +233,14 @@ export class ReportsRepository {
       items: rows.map((r) => ({
         requestId: toNum(r.request_id),
         documentId: toNum(r.document_id),
+        revisionId: toNum(r.revision_id),
+        mimeType: r.mime_type,
+        docNo: r.doc_no,
         documentCode: r.document_code,
         title: r.title,
         requestType: r.request_type,
         status: r.status,
+        divisionCode: r.division_code,
         divisionName: r.division_name,
         departmentName: r.department_name,
         sectionName: r.section_name,
@@ -259,6 +277,7 @@ export class ReportsRepository {
     let base = db
       .selectFrom('documents')
       .innerJoin('document_revisions', 'document_revisions.id', 'documents.current_revision_id')
+      .innerJoin('files as f', 'f.id', 'document_revisions.file_id')
       .innerJoin('divisions as dv', 'dv.id', 'documents.division_id')
       .innerJoin('departments as dp', 'dp.id', 'documents.department_id')
       .innerJoin('sections as s', 's.id', 'documents.section_id')
@@ -300,8 +319,12 @@ export class ReportsRepository {
     let dataQuery = base
       .select([
         'documents.id as document_id',
+        'documents.doc_no',
+        'document_revisions.id as revision_id',
+        'f.mime_type',
         'document_revisions.document_code',
         'document_revisions.title',
+        'dv.code as division_code',
         'dv.name as division_name',
         'dp.name as department_name',
         's.name as section_name',
@@ -327,8 +350,12 @@ export class ReportsRepository {
     return {
       items: rows.map((r) => ({
         documentId: toNum(r.document_id),
+        revisionId: toNum(r.revision_id),
+        mimeType: r.mime_type,
+        docNo: r.doc_no,
         documentCode: r.document_code,
         title: r.title,
+        divisionCode: r.division_code,
         divisionName: r.division_name,
         departmentName: r.department_name,
         sectionName: r.section_name,

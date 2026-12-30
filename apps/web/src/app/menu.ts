@@ -1,56 +1,59 @@
 import type { Role } from '@ims/shared';
 
-export interface MenuItem {
+export interface NavLeafItem {
   label: string;
   to: string;
   roles?: Role[];
 }
 
-export interface MenuGroup {
-  title: string;
-  items: MenuItem[];
+export interface NavSubGroup {
+  key: 'forms' | 'reports' | 'setup';
+  label: string;
+  roles?: Role[];
+  items: NavLeafItem[];
 }
 
-const MENU_GROUPS: MenuGroup[] = [
+const IMS_CORE_GROUPS: NavSubGroup[] = [
   {
-    title: 'Workspace',
+    key: 'forms',
+    label: 'Forms',
     items: [
-      { label: 'Dashboard', to: '/' },
       { label: 'Documents', to: '/documents' },
       { label: 'Upload Document', to: '/documents/upload' },
-    ],
-  },
-  {
-    title: 'Approvals',
-    items: [
       { label: 'Approval Inbox', to: '/approvals', roles: ['HOD', 'MR', 'IMS_ADMIN'] },
       { label: 'My Requests', to: '/requests/mine' },
-      { label: 'Notifications', to: '/notifications' },
     ],
   },
   {
-    title: 'Reports',
+    key: 'reports',
+    label: 'Reports',
     items: [
-      { label: 'Approved Report', to: '/reports/approved' },
-      { label: 'Pending Report', to: '/reports/pending' },
-      { label: 'Deleted Report', to: '/reports/deleted' },
+      { label: 'Approved Documents', to: '/reports/approved' },
+      { label: 'Pending Requests', to: '/reports/pending' },
+      { label: 'Deleted Documents', to: '/reports/deleted' },
     ],
   },
   {
-    title: 'Setup',
+    key: 'setup',
+    label: 'Setup',
+    roles: ['IMS_ADMIN'],
     items: [
-      { label: 'Master Data', to: '/setup/master-data', roles: ['IMS_ADMIN'] },
       { label: 'Users', to: '/setup/users', roles: ['IMS_ADMIN'] },
-      { label: 'Approver Mappings', to: '/setup/approver-mappings', roles: ['IMS_ADMIN'] },
+      { label: 'Approver Mapping', to: '/setup/approver-mappings', roles: ['IMS_ADMIN'] },
+      { label: 'Master Data', to: '/setup/master-data', roles: ['IMS_ADMIN'] },
     ],
   },
 ];
 
-export function getMenuForRoles(roles: Role[]): MenuGroup[] {
-  return MENU_GROUPS.map((group) => ({
-    title: group.title,
-    items: group.items.filter(
-      (item) => !item.roles || item.roles.some((required) => roles.includes(required)),
-    ),
-  })).filter((group) => group.items.length > 0);
+export function getImsCoreMenuForRoles(roles: Role[]): NavSubGroup[] {
+  return IMS_CORE_GROUPS.filter(
+    (group) => !group.roles || group.roles.some((required) => roles.includes(required)),
+  )
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => !item.roles || item.roles.some((required) => roles.includes(required)),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
 }

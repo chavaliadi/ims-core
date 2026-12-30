@@ -1,4 +1,3 @@
-import { Link } from 'react-router';
 import { Spinner } from '../../../components/ui/Spinner';
 import { useDashboardPlants, useDashboardSummary } from '../hooks';
 import { CountCard } from '../components/CountCard';
@@ -26,65 +25,52 @@ export function DashboardPage() {
 
   return (
     <div className="stack">
-      <div className="page-header">
-        <div className="page-header-meta">
-          <h1>Dashboard</h1>
-          <p className="page-subtitle">Overview of controlled documents across Shree Cement units</p>
-        </div>
-        <div className="row-actions">
-          <Link to="/documents/upload" className="btn btn-primary">
-            Upload Document
-          </Link>
-        </div>
-      </div>
+      <h1 className="sr-only">Dashboard</h1>
 
       <section className="kpi-grid" aria-label="Document counts">
         <CountCard
           label="Approved Documents"
           ownDivision={summary.approved.ownDivision}
           total={summary.approved.total}
-          tone="success"
+          tone="indigo"
           to="/documents?status=PUBLISHED"
         />
         <CountCard
-          label="Under Review"
+          label="Under Review Documents"
           ownDivision={summary.underReview.ownDivision}
           total={summary.underReview.total}
-          tone="warning"
+          tone="yellow"
           to="/documents?status=UNDER_REVIEW"
         />
         <CountCard
-          label="Rejected"
+          label="Rejected Approvals"
           ownDivision={summary.rejected.ownDivision}
           total={summary.rejected.total}
-          tone="danger"
+          tone="cyan"
           to="/documents?status=REJECTED"
         />
         <CountCard
           label="Deleted Documents"
           ownDivision={summary.deleted.ownDivision}
           total={summary.deleted.total}
-          tone="neutral"
+          tone="green"
           to="/documents?status=DELETED"
         />
       </section>
 
       <div className="dashboard-split">
-        <section className="card">
-          <div className="card-header">
-            <h2>Plant &amp; Unit Overview</h2>
-          </div>
-          <div className="card-body">
-            <PlantMap plants={plants} />
+        <section className="dashboard-panel" aria-label="Plant Locations">
+          <PlantMap plants={plants} />
+          <div className="dashboard-panel-footer">
+            <h2 className="dashboard-panel-title">Plant Locations</h2>
           </div>
         </section>
 
-        <section className="card">
-          <div className="card-header">
-            <h2>IMS Document Pyramid</h2>
-          </div>
-          <div className="card-body">
-            <ImsPyramid buckets={summary.pyramid} />
+        <section className="dashboard-panel" aria-label="IMS Architecture">
+          <ImsPyramid buckets={summary.pyramid} />
+          <div className="dashboard-panel-footer">
+            <span className="dashboard-panel-caption">Top to Bottom: Increasing Details</span>
+            <h2 className="dashboard-panel-title">IMS Architecture</h2>
           </div>
         </section>
       </div>

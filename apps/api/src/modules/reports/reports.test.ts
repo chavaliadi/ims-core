@@ -56,6 +56,10 @@ describe('reports module', () => {
     const jsonRes = await user.get('/api/v1/reports/approved?q=SAFETY');
     expect(jsonRes.status).toBe(200);
     expect(jsonRes.body.total).toBe(1);
+    expect(jsonRes.body.data[0].docNo).toBe(1);
+    expect(jsonRes.body.data[0].divisionCode).toBe('S1');
+    expect(jsonRes.body.data[0].revisionId).toBeGreaterThan(0);
+    expect(jsonRes.body.data[0].mimeType).toBe('application/pdf');
 
     const xlsxRes = await user
       .get('/api/v1/reports/approved?q=SAFETY&format=xlsx')
@@ -125,6 +129,10 @@ describe('reports module', () => {
 
     const ownerPending = await user.get('/api/v1/reports/pending');
     expect(ownerPending.body.total).toBe(1);
+    expect(ownerPending.body.data[0].docNo).toBe(1);
+    expect(ownerPending.body.data[0].divisionCode).toBe('S1');
+    expect(ownerPending.body.data[0].revisionId).toBeGreaterThan(0);
+    expect(ownerPending.body.data[0].mimeType).toBe('application/pdf');
   });
 
   it('hides deleted documents in deleted report from unrelated users in the same division', async () => {
@@ -171,7 +179,12 @@ describe('reports module', () => {
 
     const peer = await signInAs(ctx.app, 'delpeer@test.local');
     expect((await peer.get('/api/v1/reports/deleted')).body.total).toBe(0);
-    expect((await user.get('/api/v1/reports/deleted')).body.total).toBe(1);
+    const ownerDeleted = await user.get('/api/v1/reports/deleted');
+    expect(ownerDeleted.body.total).toBe(1);
+    expect(ownerDeleted.body.data[0].docNo).toBe(1);
+    expect(ownerDeleted.body.data[0].divisionCode).toBe('S1');
+    expect(ownerDeleted.body.data[0].revisionId).toBeGreaterThan(0);
+    expect(ownerDeleted.body.data[0].mimeType).toBe('application/pdf');
     expect((await admin.get('/api/v1/reports/deleted')).body.total).toBe(1);
   });
 });

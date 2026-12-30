@@ -1,44 +1,48 @@
 :root {
-  --color-bg-canvas: #f4f6f9;
+  --color-bg-canvas: #eef1f4;
   --color-bg-surface: #ffffff;
-  --color-bg-subtle: #f8fafc;
-  --color-bg-sidebar: #12263a;
-  --color-bg-sidebar-hover: #1d354d;
-  --color-bg-sidebar-active: #25486b;
+  --color-bg-subtle: #f7f8fa;
+  --color-bg-sidebar-footer: #e4e7ec;
+  --color-bg-sidebar-hover: #f3f5f8;
+  --color-bg-sidebar-active: #eef0f9;
 
-  --color-text-primary: #101828;
-  --color-text-secondary: #475467;
-  --color-text-muted: #667085;
+  --color-text-primary: #2c323f;
+  --color-text-secondary: #5f6672;
+  --color-text-muted: #848b98;
   --color-text-inverse: #ffffff;
-  --color-text-sidebar: #cbd5e1;
 
-  --color-border-default: #d8e0ea;
-  --color-border-strong: #b8c4d4;
-  --color-border-subtle: #e8edf3;
+  --color-border-default: #e3e6ec;
+  --color-border-strong: #cdd3de;
+  --color-border-subtle: #eaedf2;
 
-  --color-primary: #1d4e89;
-  --color-primary-hover: #163d6b;
-  --color-primary-soft: #e8f0fa;
+  --color-primary: #32439e;
+  --color-primary-hover: #283684;
+  --color-primary-soft: #e9ecf8;
 
-  --color-success: #157347;
-  --color-success-bg: #e8f5ee;
-  --color-success-border: #b6dfc8;
+  --color-success: #1ca74c;
+  --color-success-bg: #e7f6ec;
+  --color-success-border: #b6e3c6;
 
-  --color-warning: #9a6700;
-  --color-warning-bg: #fff6e0;
-  --color-warning-border: #f0d799;
+  --color-warning: #a06a00;
+  --color-warning-bg: #fff6de;
+  --color-warning-border: #f2d896;
 
-  --color-danger: #b42318;
+  --color-danger: #d93025;
   --color-danger-bg: #fdecec;
   --color-danger-border: #f4c2be;
 
-  --color-neutral-badge: #475467;
-  --color-neutral-badge-bg: #eef2f6;
-  --color-neutral-badge-border: #d0d7e2;
+  --color-neutral-badge: #525965;
+  --color-neutral-badge-bg: #eef1f4;
+  --color-neutral-badge-border: #d5dae2;
 
-  --color-info: #0b5a94;
-  --color-info-bg: #e7f3fb;
-  --color-info-border: #b5daf2;
+  --color-info: #16739c;
+  --color-info-bg: #e6f5fa;
+  --color-info-border: #b0deec;
+
+  --color-wave-indigo: #6e77c7;
+  --color-wave-yellow: #ffd347;
+  --color-wave-cyan: #3ac6e0;
+  --color-wave-green: #69bf7a;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -48,17 +52,17 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
   --radius-pill: 999px;
 
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.12);
-  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.18);
+  --shadow-sm: 0 1px 2px rgba(20, 26, 38, 0.05);
+  --shadow-md: 0 4px 12px rgba(20, 26, 38, 0.1);
+  --shadow-lg: 0 12px 32px rgba(20, 26, 38, 0.18);
 
-  --sidebar-width: 244px;
-  --header-height: 60px;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --sidebar-width: 184px;
+  --header-height: 54px;
+  --font-sans: 'Roboto', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 }

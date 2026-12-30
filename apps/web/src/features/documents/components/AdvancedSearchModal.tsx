@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { LookupsResponseDto } from '@ims/shared';
+import type { DocumentListStatus, LookupsResponseDto } from '@ims/shared';
 import { Button } from '../../../components/ui/Button';
 import { FormField } from '../../../components/ui/FormField';
 import { Modal } from '../../../components/ui/Modal';
 
 export interface SearchFilterValues {
+  status?: DocumentListStatus;
   documentId?: string;
   q?: string;
   divisionId?: number;
@@ -17,36 +18,48 @@ export interface AdvancedSearchModalProps {
   open: boolean;
   initial: SearchFilterValues;
   lookups?: LookupsResponseDto;
+  showDocumentType?: boolean;
   onClose: () => void;
   onApply: (next: SearchFilterValues) => void;
+}
+
+export function formatDepartmentOption(code: string, name: string): string {
+  return `${code}--${name.toUpperCase()}`;
 }
 
 export function AdvancedSearchModal({
   open,
   initial,
   lookups,
+  showDocumentType = true,
   onClose,
   onApply,
 }: AdvancedSearchModalProps) {
   const [documentId, setDocumentId] = useState(initial.documentId ?? '');
-  const [q, setQ] = useState(initial.q ?? '');
-  const [divisionId, setDivisionId] = useState<string>(initial.divisionId ? String(initial.divisionId) : '');
+  const [status, setStatus] = useState<DocumentListStatus>(initial.status ?? 'PUBLISHED');
+  const [divisionId, setDivisionId] = useState<string>(
+    initial.divisionId ? String(initial.divisionId) : '',
+  );
   const [departmentId, setDepartmentId] = useState<string>(
     initial.departmentId ? String(initial.departmentId) : '',
   );
-  const [sectionId, setSectionId] = useState<string>(initial.sectionId ? String(initial.sectionId) : '');
+  const [sectionId, setSectionId] = useState<string>(
+    initial.sectionId ? String(initial.sectionId) : '',
+  );
   const [categoryId, setCategoryId] = useState<string>(
     initial.categoryId ? String(initial.categoryId) : '',
   );
+  const [q, setQ] = useState(initial.q ?? '');
 
   useEffect(() => {
     if (!open) return;
     setDocumentId(initial.documentId ?? '');
-    setQ(initial.q ?? '');
+    setStatus(initial.status ?? 'PUBLISHED');
     setDivisionId(initial.divisionId ? String(initial.divisionId) : '');
     setDepartmentId(initial.departmentId ? String(initial.departmentId) : '');
     setSectionId(initial.sectionId ? String(initial.sectionId) : '');
     setCategoryId(initial.categoryId ? String(initial.categoryId) : '');
+    setQ(initial.q ?? '');
   }, [open, initial]);
 
   const sections = (lookups?.sections ?? []).filter((sec) => {
@@ -55,8 +68,14 @@ export function AdvancedSearchModal({
     return true;
   });
 
-  const handleSubmit = () => {
+  const sortedCategories = [...(lookups?.categories ?? [])].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
     onApply({
+      status: showDocumentType ? status : initial.status,
       documentId: documentId.trim() || undefined,
       q: q.trim() || undefined,
       divisionId: divisionId ? Number(divisionId) : undefined,
@@ -70,21 +89,21 @@ export function AdvancedSearchModal({
   return (
     <Modal
       open={open}
-      title="Advanced Document Search"
+      title="Advanced Search"
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={handleSubmit}>
-            Apply Filters
+          <Button type="submit" form="advanced-search-form" variant="primary">
+            Search
           </Button>
         </>
       }
     >
-      <div className="form-grid">
-        <FormField label="Document ID (partial)" htmlFor="adv-doc-id">
+      <form id="advanced-search-form" onSubmit={handleSubmit} className="form-stack">
+        <FormField label="Document Id" htmlFor="adv-doc-id">
           <input
             id="adv-doc-id"
             className="form-input"
@@ -93,15 +112,24 @@ export function AdvancedSearchModal({
             placeholder="e.g. S1/EMS/02"
           />
         </FormField>
-        <FormField label="Title / Keyword" htmlFor="adv-title">
-          <input
-            id="adv-title"
-            className="form-input"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="e.g. Fire Extinguisher"
-          />
-        </FormField>
+
+        {showDocumentType ? (
+          <FormField label="Document Type" htmlFor="adv-doc-type">
+            <select
+              id="adv-doc-type"
+              className="form-select"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as DocumentListStatus)}
+            >
+              <option value="PUBLISHED">Approved</option>
+              <option value="UNDER_REVIEW">Under Review</option>
+              <option value="DRAFT">Draft</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="DELETED">Deleted</option>
+            </select>
+          </FormField>
+        ) : null}
+
         <FormField label="Division" htmlFor="adv-division">
           <select
             id="adv-division"
@@ -112,14 +140,15 @@ export function AdvancedSearchModal({
               setSectionId('');
             }}
           >
-            <option value="">All divisions</option>
+            <option value="">All</option>
             {lookups?.divisions.map((div) => (
               <option key={div.id} value={div.id}>
-                {div.code} — {div.name}
+                {div.name}-{div.code}
               </option>
             ))}
           </select>
         </FormField>
+
         <FormField label="Department" htmlFor="adv-department">
           <select
             id="adv-department"
@@ -130,14 +159,15 @@ export function AdvancedSearchModal({
               setSectionId('');
             }}
           >
-            <option value="">All departments</option>
+            <option value="">Select</option>
             {lookups?.departments.map((dept) => (
               <option key={dept.id} value={dept.id}>
-                {dept.code} — {dept.name}
+                {formatDepartmentOption(dept.code, dept.name)}
               </option>
             ))}
           </select>
         </FormField>
+
         <FormField label="Section" htmlFor="adv-section">
           <select
             id="adv-section"
@@ -145,14 +175,15 @@ export function AdvancedSearchModal({
             value={sectionId}
             onChange={(e) => setSectionId(e.target.value)}
           >
-            <option value="">All sections</option>
+            <option value="">Select</option>
             {sections.map((sec) => (
               <option key={sec.id} value={sec.id}>
-                {sec.code} — {sec.name}
+                {sec.code}--{sec.name.toUpperCase()}
               </option>
             ))}
           </select>
         </FormField>
+
         <FormField label="Category" htmlFor="adv-category">
           <select
             id="adv-category"
@@ -160,15 +191,25 @@ export function AdvancedSearchModal({
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
           >
-            <option value="">All categories</option>
-            {lookups?.categories.map((cat) => (
+            <option value="">--Select--</option>
+            {sortedCategories.map((cat) => (
               <option key={cat.id} value={cat.id}>
-                {cat.code} — {cat.name}
+                {cat.name.toUpperCase()}
               </option>
             ))}
           </select>
         </FormField>
-      </div>
+
+        <FormField label="Title / Keyword" htmlFor="adv-title">
+          <input
+            id="adv-title"
+            className="form-input"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="e.g. Fire Extinguisher"
+          />
+        </FormField>
+      </form>
     </Modal>
   );
 }

@@ -12,39 +12,47 @@ export function PlantMap({ plants }: { plants: PlantMarkerDto[] }) {
   const located = plants.filter((p) => p.latitude !== null && p.longitude !== null);
 
   if (plants.length === 0) {
-    return <EmptyState title="No active divisions" description="Add divisions in Setup to display units." />;
+    return (
+      <div className="plant-fallback">
+        <EmptyState
+          title="No active divisions"
+          description="Add divisions in Setup to display plant locations."
+        />
+      </div>
+    );
   }
 
   if (!MAPS_API_KEY || located.length === 0) {
     return (
-      <div className="stack">
-        {!MAPS_API_KEY ? (
-          <p className="form-hint">
-            Map view uses Google Maps when <code>VITE_GOOGLE_MAPS_API_KEY</code> is configured. Showing unit summary list.
-          </p>
-        ) : null}
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Code</th>
-                <th scope="col">Unit / Division</th>
-                <th scope="col">Published</th>
-                <th scope="col">Under Review</th>
+      <div className="plant-fallback">
+        <p className="plant-fallback-note">
+          Set <code>VITE_GOOGLE_MAPS_API_KEY</code> in <code>apps/web/.env</code> to load interactive
+          Google Maps (<code>region=IN</code>). Showing active units below.
+        </p>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Unit / Division</th>
+              <th scope="col" className="table-col-center">
+                Published
+              </th>
+              <th scope="col" className="table-col-center">
+                Under Review
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {plants.map((plant) => (
+              <tr key={plant.id}>
+                <td className="mono">{plant.code}</td>
+                <td>{plant.name}</td>
+                <td className="tabular table-col-center">{plant.publishedCount}</td>
+                <td className="tabular table-col-center">{plant.underReviewCount}</td>
               </tr>
-            </thead>
-            <tbody>
-              {plants.map((plant) => (
-                <tr key={plant.id}>
-                  <td className="mono">{plant.code}</td>
-                  <td>{plant.name}</td>
-                  <td className="tabular">{plant.publishedCount}</td>
-                  <td className="tabular">{plant.underReviewCount}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       </div>
     );
   }

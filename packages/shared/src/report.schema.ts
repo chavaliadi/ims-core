@@ -44,8 +44,12 @@ export type ReportQuery = z.infer<typeof reportQuerySchema>;
 
 export interface ApprovedReportRowDto {
   documentId: number;
+  revisionId: number;
+  mimeType: string;
+  docNo: number;
   documentCode: string;
   title: string;
+  divisionCode: string;
   divisionName: string;
   departmentName: string;
   sectionName: string;
@@ -58,10 +62,14 @@ export interface ApprovedReportRowDto {
 export interface PendingReportRowDto {
   requestId: number;
   documentId: number;
+  revisionId: number;
+  mimeType: string;
+  docNo: number;
   documentCode: string;
   title: string;
   requestType: (typeof REQUEST_TYPES)[number];
   status: (typeof REQUEST_STATUSES)[number];
+  divisionCode: string;
   divisionName: string;
   departmentName: string;
   sectionName: string;
@@ -72,8 +80,12 @@ export interface PendingReportRowDto {
 
 export interface DeletedReportRowDto {
   documentId: number;
+  revisionId: number;
+  mimeType: string;
+  docNo: number;
   documentCode: string;
   title: string;
+  divisionCode: string;
   divisionName: string;
   departmentName: string;
   sectionName: string;
