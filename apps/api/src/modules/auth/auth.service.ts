@@ -82,7 +82,7 @@ export class AuthService {
 
     const user = await this.db.transaction().execute(async (tx) => {
       let existing = await this.repo.findUserBySsoSubject(tx, identity.subject);
-      if (!existing) {
+      if (!existing && identity.emailVerified && identity.email) {
         existing = await this.repo.findUserByEmail(tx, identity.email);
         if (existing && existing.sso_subject === null) {
           await this.repo.bindSsoSubject(tx, toNum(existing.id), identity.subject);

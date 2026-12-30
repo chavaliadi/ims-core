@@ -11,6 +11,7 @@ export interface OidcAuthorizationRequest {
 export interface OidcIdentity {
   subject: string;
   email: string;
+  emailVerified: boolean;
 }
 
 export interface OidcClient {
@@ -88,10 +89,12 @@ export class OpenIdConnectClient implements OidcClient {
     }
 
     let email = typeof claims.email === 'string' ? claims.email : undefined;
+    let emailVerified = claims.email_verified === true;
     if (!email && tokens.access_token) {
       const userInfo = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub);
       if (typeof userInfo.email === 'string') {
         email = userInfo.email;
+        emailVerified = userInfo.email_verified === true;
       }
     }
 
@@ -102,6 +105,7 @@ export class OpenIdConnectClient implements OidcClient {
     return {
       subject: claims.sub,
       email: email.trim().toLowerCase(),
+      emailVerified,
     };
   }
 }

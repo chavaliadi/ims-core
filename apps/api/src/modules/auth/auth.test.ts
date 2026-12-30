@@ -3,6 +3,9 @@ import supertest from 'supertest';
 import { parseEnv } from '../../config/env.js';
 import { createApp } from '../../app.js';
 import { createLogger } from '../../lib/logger.js';
+import { AuthRepository } from './auth.repository.js';
+import { AuthService } from './auth.service.js';
+import type { OidcClient } from './oidc.js';
 import {
   createTestContext,
   seedBasicOrg,
@@ -127,4 +130,105 @@ describe('auth module', () => {
       .send({ email: 'user@test.local' });
     expect(res.status).toBe(404);
   });
+
+  it('does not link an unverified OIDC email to a provisioned account', async () => {
+    const identity = {
+      subject: 'unverified-subject',
+      email: 'user@test.local',
+      emailVerified: false,
+    };
+    const service = createSsoTestService(ctx, identity);
+
+    await expect(
+      service.finishSsoLogin(
+        new URL('http://localhost:4000/api/v1/auth/callback?code=test'),
+        'state',
+        'nonce',
+        'verifier',
+        '/',
+        {},
+      ),
+    ).rejects.toMatchObject({ statusCode: 403, code: 'USER_NOT_PROVISIONED' });
+
+    const result = await ctx.ownerPool.query(
+      `SELECT sso_subject FROM users WHERE email = 'user@test.local'`,
+    );
+    expect(result.rows[0]?.sso_subject).toBeNull();
+  });
+
+  it('links a new OIDC subject when the email is verified', async () => {
+    const service = createSsoTestService(ctx, {
+      subject: 'verified-subject',
+      email: 'user@test.local',
+      emailVerified: true,
+    });
+
+    const result = await service.finishSsoLogin(
+      new URL('http://localhost:4000/api/v1/auth/callback?code=test'),
+      'state',
+      'nonce',
+      'verifier',
+      '/',
+      {},
+    );
+
+    expect(result.user.email).toBe('user@test.local');
+    const linkedUser = await ctx.ownerPool.query(
+      `SELECT sso_subject FROM users WHERE email = 'user@test.local'`,
+    );
+    expect(linkedUser.rows[0]?.sso_subject).toBe('verified-subject');
+  });
+
+  it('continues to authenticate an already-linked OIDC subject without verified email', async () => {
+    await ctx.ownerPool.query(
+      `UPDATE users SET sso_subject = 'linked-subject' WHERE email = 'user@test.local'`,
+    );
+    const service = createSsoTestService(ctx, {
+      subject: 'linked-subject',
+      email: 'user@test.local',
+      emailVerified: false,
+    });
+
+    const result = await service.finishSsoLogin(
+      new URL('http://localhost:4000/api/v1/auth/callback?code=test'),
+      'state',
+      'nonce',
+      'verifier',
+      '/',
+      {},
+    );
+
+    expect(result.user.email).toBe('user@test.local');
+  });
 });
+
+function createSsoTestService(
+  ctx: TestContext,
+  identity: { subject: string; email: string; emailVerified: boolean },
+): AuthService {
+  const env = parseEnv({
+    ...process.env,
+    NODE_ENV: 'test',
+    DATABASE_URL: process.env.TEST_DATABASE_URL,
+    WEB_ORIGIN: 'http://localhost:5173',
+    SESSION_SECRET: 'test-session-secret-at-least-32-characters-long',
+    AUTH_DEV_LOGIN: 'false',
+    OIDC_ISSUER_URL: 'https://sso.example.com',
+    OIDC_CLIENT_ID: 'ims-client',
+    OIDC_CLIENT_SECRET: 'oidc-secret',
+    OIDC_REDIRECT_URI: 'http://localhost:4000/api/v1/auth/callback',
+    STORAGE_LOCAL_DIR: ctx.storageDir,
+    LOG_LEVEL: 'silent',
+  });
+  const oidcClient: OidcClient = {
+    createAuthorizationUrl: async () => ({
+      url: 'https://sso.example.com/authorize',
+      state: 'state',
+      nonce: 'nonce',
+      codeVerifier: 'verifier',
+    }),
+    exchangeCode: async () => identity,
+  };
+
+  return new AuthService(ctx.appDb.db, new AuthRepository(), env, oidcClient);
+}
