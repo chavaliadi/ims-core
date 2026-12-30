@@ -25,10 +25,6 @@ export function PlantMap({ plants }: { plants: PlantMarkerDto[] }) {
   if (!MAPS_API_KEY || located.length === 0) {
     return (
       <div className="plant-fallback">
-        <p className="plant-fallback-note">
-          Set <code>VITE_GOOGLE_MAPS_API_KEY</code> in <code>apps/web/.env</code> to load interactive
-          Google Maps (<code>region=IN</code>). Showing active units below.
-        </p>
         <table className="data-table">
           <thead>
             <tr>
