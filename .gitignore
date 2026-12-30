@@ -1,6 +1,6 @@
 node_modules/
 dist/
-storage/
+apps/api/storage/
 .env
 .env.*
 !.env.example
