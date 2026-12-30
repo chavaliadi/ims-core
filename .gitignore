@@ -4,3 +4,5 @@ storage/
 .env
 .env.*
 !.env.example
+docs/
+*.pdf
