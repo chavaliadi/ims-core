@@ -5,15 +5,22 @@ export interface PaginationProps {
   pageSize: number;
   total: number;
   onPageChange: (nextPage: number) => void;
+  label?: string;
 }
 
-export function Pagination({ page, pageSize, total, onPageChange }: PaginationProps) {
+export function Pagination({
+  page,
+  pageSize,
+  total,
+  onPageChange,
+  label = 'Pagination',
+}: PaginationProps) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const start = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const end = Math.min(total, page * pageSize);
 
   return (
-    <div className="pagination-bar" role="navigation" aria-label="Pagination">
+    <div className="pagination-bar" role="navigation" aria-label={label}>
       <span className="tabular">
         Showing {start}–{end} of {total}
       </span>

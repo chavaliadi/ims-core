@@ -5,6 +5,7 @@ import { EmptyState } from '../../../components/ui/EmptyState';
 import { Spinner } from '../../../components/ui/Spinner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { useToast } from '../../../components/ui/Toast';
+import { Pagination } from '../../../components/ui/Pagination';
 import { ApiClientError } from '../../../lib/apiClient';
 import { useLookups } from '../../documents/hooks';
 import { useAdminUsers, useCreateUser, useUpdateUser } from '../hooks';
@@ -14,10 +15,12 @@ export function UsersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<AdminUserDto | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
   const { showToast } = useToast();
 
   const lookups = useLookups({});
-  const usersQuery = useAdminUsers({ page: 1, pageSize: 100, includeInactive: true });
+  const pageSize = 50;
+  const usersQuery = useAdminUsers({ page, pageSize, includeInactive: true });
   const createMutation = useCreateUser();
   const updateMutation = useUpdateUser();
 
@@ -66,54 +69,65 @@ export function UsersPage() {
         ) : !usersQuery.data || usersQuery.data.data.length === 0 ? (
           <EmptyState title="No users found" />
         ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Email</th>
-                  <th scope="col">Roles</th>
-                  <th scope="col">Sections</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {usersQuery.data.data.map((u) => (
-                  <tr key={u.id}>
-                    <td>
-                      <div>{u.fullName}</div>
-                      {u.employeeCode ? <div className="form-hint mono">{u.employeeCode}</div> : null}
-                    </td>
-                    <td>{u.email}</td>
-                    <td>{u.roles.map((r) => ROLE_LABELS[r]).join(', ')}</td>
-                    <td>
-                      {u.assignments.length === 0
-                        ? '—'
-                        : u.assignments
-                            .map((a) => `${a.divisionCode}/${a.departmentCode}/${a.sectionCode}`)
-                            .join(', ')}
-                    </td>
-                    <td>
-                      <StatusBadge status={u.isActive ? 'ACTIVE' : 'INACTIVE'} />
-                    </td>
-                    <td>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setEditing(u);
-                          setFormError(null);
-                          setModalOpen(true);
-                        }}
-                      >
-                        Edit
-                      </Button>
-                    </td>
+          <>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Roles</th>
+                    <th scope="col">Sections</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {usersQuery.data.data.map((u) => (
+                    <tr key={u.id}>
+                      <td>
+                        <div>{u.fullName}</div>
+                        {u.employeeCode ? (
+                          <div className="form-hint mono">{u.employeeCode}</div>
+                        ) : null}
+                      </td>
+                      <td>{u.email}</td>
+                      <td>{u.roles.map((r) => ROLE_LABELS[r]).join(', ')}</td>
+                      <td>
+                        {u.assignments.length === 0
+                          ? '—'
+                          : u.assignments
+                              .map((a) => `${a.divisionCode}/${a.departmentCode}/${a.sectionCode}`)
+                              .join(', ')}
+                      </td>
+                      <td>
+                        <StatusBadge status={u.isActive ? 'ACTIVE' : 'INACTIVE'} />
+                      </td>
+                      <td>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setEditing(u);
+                            setFormError(null);
+                            setModalOpen(true);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={usersQuery.data.page}
+              pageSize={usersQuery.data.pageSize}
+              total={usersQuery.data.total}
+              onPageChange={setPage}
+              label="Users pages"
+            />
+          </>
         )}
       </section>
 

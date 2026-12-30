@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { CategoryDto, DivisionDto, SectionDto } from '@ims/shared';
 import { Button } from '../../../components/ui/Button';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { Pagination } from '../../../components/ui/Pagination';
 import { Spinner } from '../../../components/ui/Spinner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { useToast } from '../../../components/ui/Toast';
@@ -24,13 +25,15 @@ const ENTITY_TABS: Array<{ key: MasterEntity; label: string }> = [
 
 export function MasterDataPage() {
   const [entity, setEntity] = useState<MasterEntity>('divisions');
+  const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<EditableMasterRecord>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const { showToast } = useToast();
 
   const lookups = useLookups({});
-  const listQuery = useMasterList(entity, { page: 1, pageSize: 100, includeInactive: true });
+  const pageSize = 50;
+  const listQuery = useMasterList(entity, { page, pageSize, includeInactive: true });
   const saveMutation = useSaveMasterItem(entity);
 
   const handleSave = async (body: Record<string, unknown>) => {
@@ -71,7 +74,10 @@ export function MasterDataPage() {
             role="tab"
             aria-selected={entity === tab.key}
             className={`tab-btn ${entity === tab.key ? 'active' : ''}`}
-            onClick={() => setEntity(tab.key)}
+            onClick={() => {
+              setEntity(tab.key);
+              setPage(1);
+            }}
           >
             {tab.label}
           </button>
@@ -88,64 +94,73 @@ export function MasterDataPage() {
         ) : !listQuery.data || listQuery.data.data.length === 0 ? (
           <EmptyState title={`No ${entity} found`} />
         ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Code</th>
-                  <th scope="col">Name</th>
-                  {entity === 'sections' ? <th scope="col">Division / Dept</th> : null}
-                  {entity === 'divisions' ? <th scope="col">Coordinates</th> : null}
-                  {entity === 'categories' ? <th scope="col">Pyramid Level</th> : null}
-                  <th scope="col">Status</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {listQuery.data.data.map((row) => (
-                  <tr key={row.id}>
-                    <td className="mono">{row.code}</td>
-                    <td>{row.name}</td>
-                    {entity === 'sections' ? (
-                      <td>
-                        {(row as SectionDto).divisionCode} / {(row as SectionDto).departmentName}
-                      </td>
-                    ) : null}
-                    {entity === 'divisions' ? (
-                      <td className="tabular">
-                        {(row as DivisionDto).latitude !== null &&
-                        (row as DivisionDto).longitude !== null
-                          ? `${(row as DivisionDto).latitude}, ${(row as DivisionDto).longitude}`
-                          : '—'}
-                      </td>
-                    ) : null}
-                    {entity === 'categories' ? (
-                      <td className="tabular">
-                        {(row as CategoryDto).pyramidLevel
-                          ? `L${(row as CategoryDto).pyramidLevel}`
-                          : '—'}
-                      </td>
-                    ) : null}
-                    <td>
-                      <StatusBadge status={row.isActive ? 'ACTIVE' : 'INACTIVE'} />
-                    </td>
-                    <td>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setEditing(row);
-                          setFormError(null);
-                          setModalOpen(true);
-                        }}
-                      >
-                        Edit
-                      </Button>
-                    </td>
+          <>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Code</th>
+                    <th scope="col">Name</th>
+                    {entity === 'sections' ? <th scope="col">Division / Dept</th> : null}
+                    {entity === 'divisions' ? <th scope="col">Coordinates</th> : null}
+                    {entity === 'categories' ? <th scope="col">Pyramid Level</th> : null}
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {listQuery.data.data.map((row) => (
+                    <tr key={row.id}>
+                      <td className="mono">{row.code}</td>
+                      <td>{row.name}</td>
+                      {entity === 'sections' ? (
+                        <td>
+                          {(row as SectionDto).divisionCode} / {(row as SectionDto).departmentName}
+                        </td>
+                      ) : null}
+                      {entity === 'divisions' ? (
+                        <td className="tabular">
+                          {(row as DivisionDto).latitude !== null &&
+                          (row as DivisionDto).longitude !== null
+                            ? `${(row as DivisionDto).latitude}, ${(row as DivisionDto).longitude}`
+                            : '—'}
+                        </td>
+                      ) : null}
+                      {entity === 'categories' ? (
+                        <td className="tabular">
+                          {(row as CategoryDto).pyramidLevel
+                            ? `L${(row as CategoryDto).pyramidLevel}`
+                            : '—'}
+                        </td>
+                      ) : null}
+                      <td>
+                        <StatusBadge status={row.isActive ? 'ACTIVE' : 'INACTIVE'} />
+                      </td>
+                      <td>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setEditing(row);
+                            setFormError(null);
+                            setModalOpen(true);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={listQuery.data.page}
+              pageSize={listQuery.data.pageSize}
+              total={listQuery.data.total}
+              onPageChange={setPage}
+              label={`${entity} pages`}
+            />
+          </>
         )}
       </section>
 

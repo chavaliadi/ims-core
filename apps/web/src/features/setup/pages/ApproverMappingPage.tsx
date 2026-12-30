@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { CreateApproverMappingBody } from '@ims/shared';
 import { Button } from '../../../components/ui/Button';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { Pagination } from '../../../components/ui/Pagination';
 import { Spinner } from '../../../components/ui/Spinner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { useToast } from '../../../components/ui/Toast';
@@ -18,11 +19,18 @@ import { MappingForm } from '../components/MappingForm';
 export function ApproverMappingPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [mappingPage, setMappingPage] = useState(1);
+  const [userPage, setUserPage] = useState(1);
   const { showToast } = useToast();
 
   const lookups = useLookups({});
-  const usersQuery = useAdminUsers({ page: 1, pageSize: 100, includeInactive: false });
-  const mappingsQuery = useApproverMappings({ page: 1, pageSize: 100, includeInactive: true });
+  const pageSize = 50;
+  const usersQuery = useAdminUsers({ page: userPage, pageSize, includeInactive: false });
+  const mappingsQuery = useApproverMappings({
+    page: mappingPage,
+    pageSize,
+    includeInactive: true,
+  });
   const createMutation = useCreateApproverMapping();
   const deactivateMutation = useDeactivateApproverMapping();
 
@@ -59,6 +67,7 @@ export function ApproverMappingPage() {
           variant="primary"
           onClick={() => {
             setFormError(null);
+            setUserPage(1);
             setModalOpen(true);
           }}
         >
@@ -76,58 +85,76 @@ export function ApproverMappingPage() {
         ) : !mappingsQuery.data || mappingsQuery.data.data.length === 0 ? (
           <EmptyState title="No approver mappings found" />
         ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Level</th>
-                  <th scope="col">Approver</th>
-                  <th scope="col">Division</th>
-                  <th scope="col">Department</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mappingsQuery.data.data.map((m) => (
-                  <tr key={m.id}>
-                    <td>
-                      <StatusBadge status={m.level} />
-                    </td>
-                    <td>
-                      <div>{m.userName}</div>
-                      <div className="form-hint">{m.userEmail}</div>
-                    </td>
-                    <td>
-                      {m.divisionCode} — {m.divisionName}
-                    </td>
-                    <td>{m.departmentName ? `${m.departmentCode} — ${m.departmentName}` : 'All departments'}</td>
-                    <td>
-                      <StatusBadge status={m.isActive ? 'ACTIVE' : 'INACTIVE'} />
-                    </td>
-                    <td>
-                      {m.isActive ? (
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          disabled={deactivateMutation.isPending}
-                          onClick={() => void handleDeactivate(m.id)}
-                        >
-                          Deactivate
-                        </Button>
-                      ) : null}
-                    </td>
+          <>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Level</th>
+                    <th scope="col">Approver</th>
+                    <th scope="col">Division</th>
+                    <th scope="col">Department</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {mappingsQuery.data.data.map((m) => (
+                    <tr key={m.id}>
+                      <td>
+                        <StatusBadge status={m.level} />
+                      </td>
+                      <td>
+                        <div>{m.userName}</div>
+                        <div className="form-hint">{m.userEmail}</div>
+                      </td>
+                      <td>
+                        {m.divisionCode} — {m.divisionName}
+                      </td>
+                      <td>
+                        {m.departmentName
+                          ? `${m.departmentCode} — ${m.departmentName}`
+                          : 'All departments'}
+                      </td>
+                      <td>
+                        <StatusBadge status={m.isActive ? 'ACTIVE' : 'INACTIVE'} />
+                      </td>
+                      <td>
+                        {m.isActive ? (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            disabled={deactivateMutation.isPending}
+                            onClick={() => void handleDeactivate(m.id)}
+                          >
+                            Deactivate
+                          </Button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={mappingsQuery.data.page}
+              pageSize={mappingsQuery.data.pageSize}
+              total={mappingsQuery.data.total}
+              onPageChange={setMappingPage}
+              label="Approver mappings pages"
+            />
+          </>
         )}
       </section>
 
       <MappingForm
         open={modalOpen}
         users={usersQuery.data?.data ?? []}
+        usersPage={usersQuery.data?.page ?? userPage}
+        usersPageSize={usersQuery.data?.pageSize ?? pageSize}
+        usersTotal={usersQuery.data?.total ?? 0}
+        usersLoading={usersQuery.isLoading}
+        onUsersPageChange={setUserPage}
         lookups={lookups.data}
         submitting={createMutation.isPending}
         error={formError}

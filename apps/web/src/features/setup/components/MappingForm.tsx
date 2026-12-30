@@ -9,10 +9,17 @@ import {
 import { Button } from '../../../components/ui/Button';
 import { FormField } from '../../../components/ui/FormField';
 import { Modal } from '../../../components/ui/Modal';
+import { Pagination } from '../../../components/ui/Pagination';
+import { Spinner } from '../../../components/ui/Spinner';
 
 export interface MappingFormProps {
   open: boolean;
   users: AdminUserDto[];
+  usersPage: number;
+  usersPageSize: number;
+  usersTotal: number;
+  usersLoading: boolean;
+  onUsersPageChange: (nextPage: number) => void;
   lookups?: LookupsResponseDto;
   submitting: boolean;
   error: string | null;
@@ -23,6 +30,11 @@ export interface MappingFormProps {
 export function MappingForm({
   open,
   users,
+  usersPage,
+  usersPageSize,
+  usersTotal,
+  usersLoading,
+  onUsersPageChange,
   lookups,
   submitting,
   error,
@@ -106,6 +118,7 @@ export function MappingForm({
             id="map-user"
             className="form-select"
             value={userId}
+            disabled={usersLoading}
             onChange={(e) => setUserId(e.target.value)}
           >
             <option value="">Select user with {level} role...</option>
@@ -115,6 +128,18 @@ export function MappingForm({
               </option>
             ))}
           </select>
+          {usersLoading ? (
+            <Spinner label="Loading users..." />
+          ) : eligibleUsers.length === 0 ? (
+            <div className="form-hint">No active users with the selected role on this page.</div>
+          ) : null}
+          <Pagination
+            page={usersPage}
+            pageSize={usersPageSize}
+            total={usersTotal}
+            onPageChange={onUsersPageChange}
+            label="Approver user pages"
+          />
         </FormField>
 
         <FormField label="Division" htmlFor="map-div" required>
