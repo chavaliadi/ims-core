@@ -3,12 +3,21 @@ import type {
   CategoryDto,
   DepartmentDto,
   DivisionDto,
+  IsoClauseDto,
+  IsoClauseSectionDto,
+  IsoClauseSubSectionDto,
   LookupsQuery,
   LookupsResponseDto,
   MasterListQuery,
   PaginatedResponse,
   SectionDto,
   StandardDto,
+  CreateIsoClauseBody,
+  CreateIsoClauseSectionBody,
+  CreateIsoClauseSubSectionBody,
+  UpdateIsoClauseBody,
+  UpdateIsoClauseSectionBody,
+  UpdateIsoClauseSubSectionBody,
 } from '@ims/shared';
 import type { Database } from '../../db/types.js';
 import { AppError } from '../../lib/errors.js';
@@ -279,6 +288,182 @@ export class MasterDataService {
         actorId: meta.actorId,
         action: 'SETUP_CATEGORY_UPDATED',
         entityType: 'category',
+        entityId: id,
+        before,
+        after,
+        ip: meta.ip,
+        requestId: meta.requestId,
+      });
+      return after;
+    });
+  }
+
+  async listIsoClauses(query: MasterListQuery): Promise<PaginatedResponse<IsoClauseDto>> {
+    const res = await this.repo.listIsoClauses(this.db, query);
+    return { data: res.items, page: query.page, pageSize: query.pageSize, total: res.total };
+  }
+
+  async createIsoClause(input: CreateIsoClauseBody, meta: ActorMeta): Promise<IsoClauseDto> {
+    return this.db.transaction().execute(async (tx) => {
+      const id = await this.repo.createIsoClause(tx, input);
+      const created = await this.repo.findIsoClause(tx, id);
+      if (!created) throw new AppError(500, 'INTERNAL', 'Failed to load created ISO clause.');
+      await writeAuditLog(tx, {
+        actorId: meta.actorId,
+        action: 'SETUP_ISO_CLAUSE_CREATED',
+        entityType: 'iso_clause',
+        entityId: created.id,
+        after: created,
+        ip: meta.ip,
+        requestId: meta.requestId,
+      });
+      return created;
+    });
+  }
+
+  async updateIsoClause(
+    id: number,
+    input: UpdateIsoClauseBody,
+    meta: ActorMeta,
+  ): Promise<IsoClauseDto> {
+    return this.db.transaction().execute(async (tx) => {
+      const before = await this.repo.findIsoClause(tx, id);
+      if (!before) throw new AppError(404, 'NOT_FOUND', 'ISO clause not found.');
+      await this.repo.updateIsoClause(tx, id, input);
+      const after = await this.repo.findIsoClause(tx, id);
+      if (!after) throw new AppError(404, 'NOT_FOUND', 'ISO clause not found.');
+      await writeAuditLog(tx, {
+        actorId: meta.actorId,
+        action: 'SETUP_ISO_CLAUSE_UPDATED',
+        entityType: 'iso_clause',
+        entityId: id,
+        before,
+        after,
+        ip: meta.ip,
+        requestId: meta.requestId,
+      });
+      return after;
+    });
+  }
+
+  async listIsoClauseSections(
+    query: MasterListQuery,
+  ): Promise<PaginatedResponse<IsoClauseSectionDto>> {
+    const res = await this.repo.listIsoClauseSections(this.db, query);
+    return { data: res.items, page: query.page, pageSize: query.pageSize, total: res.total };
+  }
+
+  async createIsoClauseSection(
+    input: CreateIsoClauseSectionBody,
+    meta: ActorMeta,
+  ): Promise<IsoClauseSectionDto> {
+    return this.db.transaction().execute(async (tx) => {
+      if (!(await this.repo.findIsoClause(tx, input.isoClauseId))) {
+        throw new AppError(404, 'NOT_FOUND', 'ISO clause not found.');
+      }
+      const id = await this.repo.createIsoClauseSection(tx, input);
+      const created = await this.repo.findIsoClauseSection(tx, id);
+      if (!created) {
+        throw new AppError(500, 'INTERNAL', 'Failed to load created ISO clause section.');
+      }
+      await writeAuditLog(tx, {
+        actorId: meta.actorId,
+        action: 'SETUP_ISO_CLAUSE_SECTION_CREATED',
+        entityType: 'iso_clause_section',
+        entityId: created.id,
+        after: created,
+        ip: meta.ip,
+        requestId: meta.requestId,
+      });
+      return created;
+    });
+  }
+
+  async updateIsoClauseSection(
+    id: number,
+    input: UpdateIsoClauseSectionBody,
+    meta: ActorMeta,
+  ): Promise<IsoClauseSectionDto> {
+    return this.db.transaction().execute(async (tx) => {
+      const before = await this.repo.findIsoClauseSection(tx, id);
+      if (!before) throw new AppError(404, 'NOT_FOUND', 'ISO clause section not found.');
+      if (
+        input.isoClauseId !== undefined &&
+        !(await this.repo.findIsoClause(tx, input.isoClauseId))
+      ) {
+        throw new AppError(404, 'NOT_FOUND', 'ISO clause not found.');
+      }
+      await this.repo.updateIsoClauseSection(tx, id, input);
+      const after = await this.repo.findIsoClauseSection(tx, id);
+      if (!after) throw new AppError(404, 'NOT_FOUND', 'ISO clause section not found.');
+      await writeAuditLog(tx, {
+        actorId: meta.actorId,
+        action: 'SETUP_ISO_CLAUSE_SECTION_UPDATED',
+        entityType: 'iso_clause_section',
+        entityId: id,
+        before,
+        after,
+        ip: meta.ip,
+        requestId: meta.requestId,
+      });
+      return after;
+    });
+  }
+
+  async listIsoClauseSubSections(
+    query: MasterListQuery,
+  ): Promise<PaginatedResponse<IsoClauseSubSectionDto>> {
+    const res = await this.repo.listIsoClauseSubSections(this.db, query);
+    return { data: res.items, page: query.page, pageSize: query.pageSize, total: res.total };
+  }
+
+  async createIsoClauseSubSection(
+    input: CreateIsoClauseSubSectionBody,
+    meta: ActorMeta,
+  ): Promise<IsoClauseSubSectionDto> {
+    return this.db.transaction().execute(async (tx) => {
+      if (!(await this.repo.findIsoClauseSectionParent(tx, input.isoClauseSectionId))) {
+        throw new AppError(404, 'NOT_FOUND', 'ISO clause section not found.');
+      }
+      const id = await this.repo.createIsoClauseSubSection(tx, input);
+      const created = await this.repo.findIsoClauseSubSection(tx, id);
+      if (!created) {
+        throw new AppError(500, 'INTERNAL', 'Failed to load created ISO clause sub section.');
+      }
+      await writeAuditLog(tx, {
+        actorId: meta.actorId,
+        action: 'SETUP_ISO_CLAUSE_SUB_SECTION_CREATED',
+        entityType: 'iso_clause_sub_section',
+        entityId: created.id,
+        after: created,
+        ip: meta.ip,
+        requestId: meta.requestId,
+      });
+      return created;
+    });
+  }
+
+  async updateIsoClauseSubSection(
+    id: number,
+    input: UpdateIsoClauseSubSectionBody,
+    meta: ActorMeta,
+  ): Promise<IsoClauseSubSectionDto> {
+    return this.db.transaction().execute(async (tx) => {
+      const before = await this.repo.findIsoClauseSubSection(tx, id);
+      if (!before) throw new AppError(404, 'NOT_FOUND', 'ISO clause sub section not found.');
+      if (
+        input.isoClauseSectionId !== undefined &&
+        !(await this.repo.findIsoClauseSectionParent(tx, input.isoClauseSectionId))
+      ) {
+        throw new AppError(404, 'NOT_FOUND', 'ISO clause section not found.');
+      }
+      await this.repo.updateIsoClauseSubSection(tx, id, input);
+      const after = await this.repo.findIsoClauseSubSection(tx, id);
+      if (!after) throw new AppError(404, 'NOT_FOUND', 'ISO clause sub section not found.');
+      await writeAuditLog(tx, {
+        actorId: meta.actorId,
+        action: 'SETUP_ISO_CLAUSE_SUB_SECTION_UPDATED',
+        entityType: 'iso_clause_sub_section',
         entityId: id,
         before,
         after,

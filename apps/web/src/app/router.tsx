@@ -44,6 +44,15 @@ export const router = createBrowserRouter([
             element: <RequireRole roles={['IMS_ADMIN']} />,
             children: [
               { path: '/setup/master-data', element: <MasterDataPage /> },
+              { path: '/setup/iso-clauses', element: <MasterDataPage initialEntity="iso-clauses" /> },
+              {
+                path: '/setup/iso-clause-sections',
+                element: <MasterDataPage initialEntity="iso-clause-sections" />,
+              },
+              {
+                path: '/setup/iso-clause-sub-sections',
+                element: <MasterDataPage initialEntity="iso-clause-sub-sections" />,
+              },
               { path: '/setup/users', element: <UsersPage /> },
               { path: '/setup/approver-mappings', element: <ApproverMappingPage /> },
             ],

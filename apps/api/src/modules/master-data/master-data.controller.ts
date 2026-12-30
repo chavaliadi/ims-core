@@ -1,5 +1,14 @@
 import type { Request, RequestHandler } from 'express';
-import type { LookupsQuery, MasterListQuery } from '@ims/shared';
+import type {
+  CreateIsoClauseBody,
+  CreateIsoClauseSectionBody,
+  CreateIsoClauseSubSectionBody,
+  LookupsQuery,
+  MasterListQuery,
+  UpdateIsoClauseBody,
+  UpdateIsoClauseSectionBody,
+  UpdateIsoClauseSubSectionBody,
+} from '@ims/shared';
 import { getAuthenticatedUser } from '../../middleware/auth.js';
 import { getValidatedBody, getValidatedParams, getValidatedQuery } from '../../middleware/validate.js';
 import type { MasterDataService } from './master-data.service.js';
@@ -185,6 +194,99 @@ export class MasterDataController {
         isActive?: boolean;
       }>(req);
       res.status(200).json(await this.service.updateCategory(params.id, body, actorMeta(req)));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  listIsoClauses: RequestHandler = async (req, res, next) => {
+    try {
+      res
+        .status(200)
+        .json(await this.service.listIsoClauses(getValidatedQuery<MasterListQuery>(req)));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  createIsoClause: RequestHandler = async (req, res, next) => {
+    try {
+      const body = getValidatedBody<CreateIsoClauseBody>(req);
+      res.status(201).json(await this.service.createIsoClause(body, actorMeta(req)));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  updateIsoClause: RequestHandler = async (req, res, next) => {
+    try {
+      const params = getValidatedParams<{ id: number }>(req);
+      const body = getValidatedBody<UpdateIsoClauseBody>(req);
+      res.status(200).json(await this.service.updateIsoClause(params.id, body, actorMeta(req)));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  listIsoClauseSections: RequestHandler = async (req, res, next) => {
+    try {
+      res
+        .status(200)
+        .json(await this.service.listIsoClauseSections(getValidatedQuery<MasterListQuery>(req)));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  createIsoClauseSection: RequestHandler = async (req, res, next) => {
+    try {
+      const body = getValidatedBody<CreateIsoClauseSectionBody>(req);
+      res.status(201).json(await this.service.createIsoClauseSection(body, actorMeta(req)));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  updateIsoClauseSection: RequestHandler = async (req, res, next) => {
+    try {
+      const params = getValidatedParams<{ id: number }>(req);
+      const body = getValidatedBody<UpdateIsoClauseSectionBody>(req);
+      res.status(200).json(
+        await this.service.updateIsoClauseSection(params.id, body, actorMeta(req)),
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  listIsoClauseSubSections: RequestHandler = async (req, res, next) => {
+    try {
+      res
+        .status(200)
+        .json(
+          await this.service.listIsoClauseSubSections(getValidatedQuery<MasterListQuery>(req)),
+        );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  createIsoClauseSubSection: RequestHandler = async (req, res, next) => {
+    try {
+      const body = getValidatedBody<CreateIsoClauseSubSectionBody>(req);
+      res.status(201).json(await this.service.createIsoClauseSubSection(body, actorMeta(req)));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  updateIsoClauseSubSection: RequestHandler = async (req, res, next) => {
+    try {
+      const params = getValidatedParams<{ id: number }>(req);
+      const body = getValidatedBody<UpdateIsoClauseSubSectionBody>(req);
+      res.status(200).json(
+        await this.service.updateIsoClauseSubSection(params.id, body, actorMeta(req)),
+      );
     } catch (error) {
       next(error);
     }

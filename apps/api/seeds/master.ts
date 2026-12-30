@@ -63,6 +63,22 @@ const CATEGORIES = [
   { code: 'IEF', name: 'Infrastructure & Environment Form', pyramidLevel: 5 },
 ] as const;
 
+const ISO_CLAUSES = [{ code: 'DEMO-ISO-1', name: 'ISO Clause (Demo)' }] as const;
+const ISO_CLAUSE_SECTIONS = [
+  {
+    clauseCode: 'DEMO-ISO-1',
+    code: 'DEMO-ISO-1.1',
+    name: 'ISO Clause Section (Demo)',
+  },
+] as const;
+const ISO_CLAUSE_SUB_SECTIONS = [
+  {
+    sectionCode: 'DEMO-ISO-1.1',
+    code: 'DEMO-ISO-1.1.1',
+    name: 'ISO Clause Sub Section (Demo)',
+  },
+] as const;
+
 export async function seedMasterData(tx: Transaction<Database>): Promise<SeededMaster> {
   const divisionIds: Record<string, number> = {};
   for (const div of DIVISIONS) {
@@ -158,6 +174,50 @@ export async function seedMasterData(tx: Transaction<Database>): Promise<SeededM
       .where('code', '=', cat.code)
       .executeTakeFirstOrThrow();
     categoryIds[cat.code] = toNum(row.id);
+  }
+
+  for (const clause of ISO_CLAUSES) {
+    await tx
+      .insertInto('iso_clauses')
+      .values({ code: clause.code, name: clause.name, is_active: true })
+      .onConflict((oc) => oc.column('code').doNothing())
+      .execute();
+  }
+
+  for (const section of ISO_CLAUSE_SECTIONS) {
+    const clause = await tx
+      .selectFrom('iso_clauses')
+      .select('id')
+      .where('code', '=', section.clauseCode)
+      .executeTakeFirstOrThrow();
+    await tx
+      .insertInto('iso_clause_sections')
+      .values({
+        iso_clause_id: toNum(clause.id),
+        code: section.code,
+        name: section.name,
+        is_active: true,
+      })
+      .onConflict((oc) => oc.columns(['iso_clause_id', 'code']).doNothing())
+      .execute();
+  }
+
+  for (const subsection of ISO_CLAUSE_SUB_SECTIONS) {
+    const section = await tx
+      .selectFrom('iso_clause_sections')
+      .select('id')
+      .where('code', '=', subsection.sectionCode)
+      .executeTakeFirstOrThrow();
+    await tx
+      .insertInto('iso_clause_sub_sections')
+      .values({
+        iso_clause_section_id: toNum(section.id),
+        code: subsection.code,
+        name: subsection.name,
+        is_active: true,
+      })
+      .onConflict((oc) => oc.columns(['iso_clause_section_id', 'code']).doNothing())
+      .execute();
   }
 
   return { divisionIds, departmentIds, sectionIds, standardIds, categoryIds };

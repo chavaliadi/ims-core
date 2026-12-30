@@ -84,6 +84,43 @@ export const updateCategoryBodySchema = z.strictObject({
   isActive: z.boolean().optional(),
 });
 
+export const createIsoClauseBodySchema = createSimpleMasterBodySchema;
+export const updateIsoClauseBodySchema = updateSimpleMasterBodySchema;
+export type CreateIsoClauseBody = z.infer<typeof createIsoClauseBodySchema>;
+export type UpdateIsoClauseBody = z.infer<typeof updateIsoClauseBodySchema>;
+
+export const createIsoClauseSectionBodySchema = z.strictObject({
+  isoClauseId: positiveIntIdSchema,
+  code: nonEmptyTrimmedString(20),
+  name: nonEmptyTrimmedString(150),
+  isActive: z.boolean().optional(),
+});
+
+export const updateIsoClauseSectionBodySchema = z.strictObject({
+  isoClauseId: positiveIntIdSchema.optional(),
+  code: nonEmptyTrimmedString(20).optional(),
+  name: nonEmptyTrimmedString(150).optional(),
+  isActive: z.boolean().optional(),
+});
+export type CreateIsoClauseSectionBody = z.infer<typeof createIsoClauseSectionBodySchema>;
+export type UpdateIsoClauseSectionBody = z.infer<typeof updateIsoClauseSectionBodySchema>;
+
+export const createIsoClauseSubSectionBodySchema = z.strictObject({
+  isoClauseSectionId: positiveIntIdSchema,
+  code: nonEmptyTrimmedString(20),
+  name: nonEmptyTrimmedString(150),
+  isActive: z.boolean().optional(),
+});
+
+export const updateIsoClauseSubSectionBodySchema = z.strictObject({
+  isoClauseSectionId: positiveIntIdSchema.optional(),
+  code: nonEmptyTrimmedString(20).optional(),
+  name: nonEmptyTrimmedString(150).optional(),
+  isActive: z.boolean().optional(),
+});
+export type CreateIsoClauseSubSectionBody = z.infer<typeof createIsoClauseSubSectionBodySchema>;
+export type UpdateIsoClauseSubSectionBody = z.infer<typeof updateIsoClauseSubSectionBodySchema>;
+
 export const createUserBodySchema = z.strictObject({
   email: z.email().trim().toLowerCase().max(254),
   fullName: nonEmptyTrimmedString(150),
@@ -198,6 +235,36 @@ export interface CategoryDto {
   createdAt: string;
 }
 
+export interface IsoClauseDto {
+  id: number;
+  code: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface IsoClauseSectionDto {
+  id: number;
+  isoClauseId: number;
+  isoClauseCode: string;
+  isoClauseName: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface IsoClauseSubSectionDto {
+  id: number;
+  isoClauseSectionId: number;
+  isoClauseSectionCode: string;
+  isoClauseSectionName: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export interface LookupsResponseDto {
   divisions: Array<{ id: number; code: string; name: string }>;
   departments: Array<{ id: number; code: string; name: string }>;
@@ -215,6 +282,8 @@ export interface LookupsResponseDto {
     name: string;
     pyramidLevel: number | null;
   }>;
+  isoClauses: Array<{ id: number; code: string; name: string }>;
+  isoClauseSections: Array<{ id: number; code: string; name: string }>;
 }
 
 export interface AdminUserDto {

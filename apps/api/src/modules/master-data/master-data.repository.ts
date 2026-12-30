@@ -2,6 +2,9 @@ import type {
   CategoryDto,
   DepartmentDto,
   DivisionDto,
+  IsoClauseDto,
+  IsoClauseSectionDto,
+  IsoClauseSubSectionDto,
   LookupsQuery,
   LookupsResponseDto,
   MasterListQuery,
@@ -25,7 +28,15 @@ export class MasterDataRepository {
       sectionsQuery = sectionsQuery.where('department_id', '=', String(query.departmentId));
     }
 
-    const [divisions, departments, sections, standards, categories] = await Promise.all([
+    const [
+      divisions,
+      departments,
+      sections,
+      standards,
+      categories,
+      isoClauses,
+      isoClauseSections,
+    ] = await Promise.all([
       db
         .selectFrom('divisions')
         .select(['id', 'code', 'name'])
@@ -52,6 +63,18 @@ export class MasterDataRepository {
         .orderBy('pyramid_level', 'asc')
         .orderBy('code', 'asc')
         .execute(),
+      db
+        .selectFrom('iso_clauses')
+        .select(['id', 'code', 'name'])
+        .where('is_active', '=', true)
+        .orderBy('code', 'asc')
+        .execute(),
+      db
+        .selectFrom('iso_clause_sections')
+        .select(['id', 'code', 'name'])
+        .where('is_active', '=', true)
+        .orderBy('code', 'asc')
+        .execute(),
     ]);
 
     return {
@@ -70,6 +93,16 @@ export class MasterDataRepository {
         code: c.code,
         name: c.name,
         pyramidLevel: c.pyramid_level,
+      })),
+      isoClauses: isoClauses.map((c) => ({
+        id: toNum(c.id),
+        code: c.code,
+        name: c.name,
+      })),
+      isoClauseSections: isoClauseSections.map((s) => ({
+        id: toNum(s.id),
+        code: s.code,
+        name: s.name,
       })),
     };
   }
@@ -673,5 +706,362 @@ export class MasterDataRepository {
       isActive: r.is_active,
       createdAt: r.created_at.toISOString(),
     };
+  }
+
+  async listIsoClauses(
+    db: DbClient,
+    query: MasterListQuery,
+  ): Promise<{ items: IsoClauseDto[]; total: number }> {
+    let base = db.selectFrom('iso_clauses');
+    if (!query.includeInactive) base = base.where('is_active', '=', true);
+    if (query.q) {
+      const pattern = `%${escapeLikePattern(query.q)}%`;
+      base = base.where((eb) => eb.or([eb('code', 'ilike', pattern), eb('name', 'ilike', pattern)]));
+    }
+
+    const [rows, totalRow] = await Promise.all([
+      base
+        .select(['id', 'code', 'name', 'is_active', 'created_at'])
+        .orderBy('code', 'asc')
+        .limit(query.pageSize)
+        .offset(toOffset(query.page, query.pageSize))
+        .execute(),
+      base.select((eb) => eb.fn.countAll<string>().as('total')).executeTakeFirstOrThrow(),
+    ]);
+
+    return {
+      items: rows.map((row) => ({
+        id: toNum(row.id),
+        code: row.code,
+        name: row.name,
+        isActive: row.is_active,
+        createdAt: row.created_at.toISOString(),
+      })),
+      total: toNum(totalRow.total),
+    };
+  }
+
+  async findIsoClause(db: DbClient, id: number): Promise<IsoClauseDto | null> {
+    const row = await db
+      .selectFrom('iso_clauses')
+      .select(['id', 'code', 'name', 'is_active', 'created_at'])
+      .where('id', '=', String(id))
+      .executeTakeFirst();
+    if (!row) return null;
+    return {
+      id: toNum(row.id),
+      code: row.code,
+      name: row.name,
+      isActive: row.is_active,
+      createdAt: row.created_at.toISOString(),
+    };
+  }
+
+  async createIsoClause(
+    db: DbClient,
+    input: { code: string; name: string; isActive?: boolean },
+  ): Promise<number> {
+    const row = await db
+      .insertInto('iso_clauses')
+      .values({ code: input.code, name: input.name, is_active: input.isActive ?? true })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return toNum(row.id);
+  }
+
+  async updateIsoClause(
+    db: DbClient,
+    id: number,
+    input: { code?: string; name?: string; isActive?: boolean },
+  ): Promise<void> {
+    const values: { code?: string; name?: string; is_active?: boolean } = {};
+    if (input.code !== undefined) values.code = input.code;
+    if (input.name !== undefined) values.name = input.name;
+    if (input.isActive !== undefined) values.is_active = input.isActive;
+    if (Object.keys(values).length > 0) {
+      await db.updateTable('iso_clauses').set(values).where('id', '=', String(id)).execute();
+    }
+  }
+
+  async listIsoClauseSections(
+    db: DbClient,
+    query: MasterListQuery,
+  ): Promise<{ items: IsoClauseSectionDto[]; total: number }> {
+    let base = db
+      .selectFrom('iso_clause_sections as section')
+      .innerJoin('iso_clauses as clause', 'clause.id', 'section.iso_clause_id');
+    if (!query.includeInactive) base = base.where('section.is_active', '=', true);
+    if (query.q) {
+      const pattern = `%${escapeLikePattern(query.q)}%`;
+      base = base.where((eb) =>
+        eb.or([
+          eb('section.code', 'ilike', pattern),
+          eb('section.name', 'ilike', pattern),
+          eb('clause.code', 'ilike', pattern),
+          eb('clause.name', 'ilike', pattern),
+        ]),
+      );
+    }
+
+    const [rows, totalRow] = await Promise.all([
+      base
+        .select([
+          'section.id',
+          'section.iso_clause_id',
+          'clause.code as clause_code',
+          'clause.name as clause_name',
+          'section.code',
+          'section.name',
+          'section.is_active',
+          'section.created_at',
+        ])
+        .orderBy('clause.code', 'asc')
+        .orderBy('section.code', 'asc')
+        .limit(query.pageSize)
+        .offset(toOffset(query.page, query.pageSize))
+        .execute(),
+      base.select((eb) => eb.fn.countAll<string>().as('total')).executeTakeFirstOrThrow(),
+    ]);
+
+    return {
+      items: rows.map((row) => ({
+        id: toNum(row.id),
+        isoClauseId: toNum(row.iso_clause_id),
+        isoClauseCode: row.clause_code,
+        isoClauseName: row.clause_name,
+        code: row.code,
+        name: row.name,
+        isActive: row.is_active,
+        createdAt: row.created_at.toISOString(),
+      })),
+      total: toNum(totalRow.total),
+    };
+  }
+
+  async findIsoClauseSection(db: DbClient, id: number): Promise<IsoClauseSectionDto | null> {
+    const row = await db
+      .selectFrom('iso_clause_sections as section')
+      .innerJoin('iso_clauses as clause', 'clause.id', 'section.iso_clause_id')
+      .select([
+        'section.id',
+        'section.iso_clause_id',
+        'clause.code as clause_code',
+        'clause.name as clause_name',
+        'section.code',
+        'section.name',
+        'section.is_active',
+        'section.created_at',
+      ])
+      .where('section.id', '=', String(id))
+      .executeTakeFirst();
+    if (!row) return null;
+    return {
+      id: toNum(row.id),
+      isoClauseId: toNum(row.iso_clause_id),
+      isoClauseCode: row.clause_code,
+      isoClauseName: row.clause_name,
+      code: row.code,
+      name: row.name,
+      isActive: row.is_active,
+      createdAt: row.created_at.toISOString(),
+    };
+  }
+
+  async createIsoClauseSection(
+    db: DbClient,
+    input: { isoClauseId: number; code: string; name: string; isActive?: boolean },
+  ): Promise<number> {
+    const row = await db
+      .insertInto('iso_clause_sections')
+      .values({
+        iso_clause_id: input.isoClauseId,
+        code: input.code,
+        name: input.name,
+        is_active: input.isActive ?? true,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return toNum(row.id);
+  }
+
+  async updateIsoClauseSection(
+    db: DbClient,
+    id: number,
+    input: { isoClauseId?: number; code?: string; name?: string; isActive?: boolean },
+  ): Promise<void> {
+    const values: {
+      iso_clause_id?: number;
+      code?: string;
+      name?: string;
+      is_active?: boolean;
+    } = {};
+    if (input.isoClauseId !== undefined) values.iso_clause_id = input.isoClauseId;
+    if (input.code !== undefined) values.code = input.code;
+    if (input.name !== undefined) values.name = input.name;
+    if (input.isActive !== undefined) values.is_active = input.isActive;
+    if (Object.keys(values).length > 0) {
+      await db
+        .updateTable('iso_clause_sections')
+        .set(values)
+        .where('id', '=', String(id))
+        .execute();
+    }
+  }
+
+  async findIsoClauseSectionParent(db: DbClient, id: number): Promise<number | null> {
+    const row = await db
+      .selectFrom('iso_clause_sections')
+      .select('id')
+      .where('id', '=', String(id))
+      .executeTakeFirst();
+    return row ? toNum(row.id) : null;
+  }
+
+  async listIsoClauseSubSections(
+    db: DbClient,
+    query: MasterListQuery,
+  ): Promise<{ items: IsoClauseSubSectionDto[]; total: number }> {
+    let base = db
+      .selectFrom('iso_clause_sub_sections as subsection')
+      .innerJoin(
+        'iso_clause_sections as section',
+        'section.id',
+        'subsection.iso_clause_section_id',
+      );
+    if (!query.includeInactive) base = base.where('subsection.is_active', '=', true);
+    if (query.q) {
+      const pattern = `%${escapeLikePattern(query.q)}%`;
+      base = base.where((eb) =>
+        eb.or([
+          eb('subsection.code', 'ilike', pattern),
+          eb('subsection.name', 'ilike', pattern),
+          eb('section.code', 'ilike', pattern),
+          eb('section.name', 'ilike', pattern),
+        ]),
+      );
+    }
+
+    const [rows, totalRow] = await Promise.all([
+      base
+        .select([
+          'subsection.id',
+          'subsection.iso_clause_section_id',
+          'section.code as section_code',
+          'section.name as section_name',
+          'subsection.code',
+          'subsection.name',
+          'subsection.is_active',
+          'subsection.created_at',
+        ])
+        .orderBy('section.code', 'asc')
+        .orderBy('subsection.code', 'asc')
+        .limit(query.pageSize)
+        .offset(toOffset(query.page, query.pageSize))
+        .execute(),
+      base.select((eb) => eb.fn.countAll<string>().as('total')).executeTakeFirstOrThrow(),
+    ]);
+
+    return {
+      items: rows.map((row) => ({
+        id: toNum(row.id),
+        isoClauseSectionId: toNum(row.iso_clause_section_id),
+        isoClauseSectionCode: row.section_code,
+        isoClauseSectionName: row.section_name,
+        code: row.code,
+        name: row.name,
+        isActive: row.is_active,
+        createdAt: row.created_at.toISOString(),
+      })),
+      total: toNum(totalRow.total),
+    };
+  }
+
+  async findIsoClauseSubSection(
+    db: DbClient,
+    id: number,
+  ): Promise<IsoClauseSubSectionDto | null> {
+    const row = await db
+      .selectFrom('iso_clause_sub_sections as subsection')
+      .innerJoin(
+        'iso_clause_sections as section',
+        'section.id',
+        'subsection.iso_clause_section_id',
+      )
+      .select([
+        'subsection.id',
+        'subsection.iso_clause_section_id',
+        'section.code as section_code',
+        'section.name as section_name',
+        'subsection.code',
+        'subsection.name',
+        'subsection.is_active',
+        'subsection.created_at',
+      ])
+      .where('subsection.id', '=', String(id))
+      .executeTakeFirst();
+    if (!row) return null;
+    return {
+      id: toNum(row.id),
+      isoClauseSectionId: toNum(row.iso_clause_section_id),
+      isoClauseSectionCode: row.section_code,
+      isoClauseSectionName: row.section_name,
+      code: row.code,
+      name: row.name,
+      isActive: row.is_active,
+      createdAt: row.created_at.toISOString(),
+    };
+  }
+
+  async createIsoClauseSubSection(
+    db: DbClient,
+    input: {
+      isoClauseSectionId: number;
+      code: string;
+      name: string;
+      isActive?: boolean;
+    },
+  ): Promise<number> {
+    const row = await db
+      .insertInto('iso_clause_sub_sections')
+      .values({
+        iso_clause_section_id: input.isoClauseSectionId,
+        code: input.code,
+        name: input.name,
+        is_active: input.isActive ?? true,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return toNum(row.id);
+  }
+
+  async updateIsoClauseSubSection(
+    db: DbClient,
+    id: number,
+    input: {
+      isoClauseSectionId?: number;
+      code?: string;
+      name?: string;
+      isActive?: boolean;
+    },
+  ): Promise<void> {
+    const values: {
+      iso_clause_section_id?: number;
+      code?: string;
+      name?: string;
+      is_active?: boolean;
+    } = {};
+    if (input.isoClauseSectionId !== undefined) {
+      values.iso_clause_section_id = input.isoClauseSectionId;
+    }
+    if (input.code !== undefined) values.code = input.code;
+    if (input.name !== undefined) values.name = input.name;
+    if (input.isActive !== undefined) values.is_active = input.isActive;
+    if (Object.keys(values).length > 0) {
+      await db
+        .updateTable('iso_clause_sub_sections')
+        .set(values)
+        .where('id', '=', String(id))
+        .execute();
+    }
   }
 }

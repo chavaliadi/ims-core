@@ -1,5 +1,11 @@
-import { useState } from 'react';
-import type { CategoryDto, DivisionDto, SectionDto } from '@ims/shared';
+import { useEffect, useState } from 'react';
+import type {
+  CategoryDto,
+  DivisionDto,
+  IsoClauseSectionDto,
+  IsoClauseSubSectionDto,
+  SectionDto,
+} from '@ims/shared';
 import { Button } from '../../../components/ui/Button';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { Pagination } from '../../../components/ui/Pagination';
@@ -15,16 +21,27 @@ import {
   type EditableMasterRecord,
 } from '../components/MasterDataForm';
 
-const ENTITY_TABS: Array<{ key: MasterEntity; label: string }> = [
-  { key: 'divisions', label: 'Divisions' },
-  { key: 'departments', label: 'Departments' },
-  { key: 'sections', label: 'Sections' },
-  { key: 'standards', label: 'Standards' },
-  { key: 'categories', label: 'Categories' },
+const ENTITY_TABS: Array<{ key: MasterEntity; label: string; singularLabel: string }> = [
+  { key: 'divisions', label: 'Divisions', singularLabel: 'division' },
+  { key: 'departments', label: 'Departments', singularLabel: 'department' },
+  { key: 'sections', label: 'Sections', singularLabel: 'section' },
+  { key: 'standards', label: 'Standards', singularLabel: 'standard' },
+  { key: 'categories', label: 'Categories', singularLabel: 'category' },
+  { key: 'iso-clauses', label: 'ISO Clauses', singularLabel: 'ISO Clause' },
+  {
+    key: 'iso-clause-sections',
+    label: 'ISO Clause Sections',
+    singularLabel: 'ISO Clause Section',
+  },
+  {
+    key: 'iso-clause-sub-sections',
+    label: 'ISO Clause Sub Sections',
+    singularLabel: 'ISO Clause Sub Section',
+  },
 ];
 
-export function MasterDataPage() {
-  const [entity, setEntity] = useState<MasterEntity>('divisions');
+export function MasterDataPage({ initialEntity = 'divisions' }: { initialEntity?: MasterEntity }) {
+  const [entity, setEntity] = useState<MasterEntity>(initialEntity);
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<EditableMasterRecord>(null);
@@ -35,6 +52,12 @@ export function MasterDataPage() {
   const pageSize = 50;
   const listQuery = useMasterList(entity, { page, pageSize, includeInactive: true });
   const saveMutation = useSaveMasterItem(entity);
+  const activeTab = ENTITY_TABS.find((tab) => tab.key === entity);
+
+  useEffect(() => {
+    setEntity(initialEntity);
+    setPage(1);
+  }, [initialEntity]);
 
   const handleSave = async (body: Record<string, unknown>) => {
     setFormError(null);
@@ -52,7 +75,9 @@ export function MasterDataPage() {
       <div className="page-header">
         <div className="page-header-meta">
           <h1>Master Data</h1>
-          <p className="page-subtitle">Manage divisions, departments, sections, standards, and categories</p>
+          <p className="page-subtitle">
+            Manage organization and ISO clause master data.
+          </p>
         </div>
         <Button
           variant="primary"
@@ -62,7 +87,7 @@ export function MasterDataPage() {
             setModalOpen(true);
           }}
         >
-          Add {entity.slice(0, -1)}
+          Add {activeTab?.singularLabel}
         </Button>
       </div>
 
@@ -86,13 +111,13 @@ export function MasterDataPage() {
 
       <section className="card">
         {listQuery.isLoading ? (
-          <Spinner label={`Loading ${entity}...`} />
+          <Spinner label={`Loading ${activeTab?.label ?? 'master data'}...`} />
         ) : listQuery.isError ? (
           <div className="card-body">
             <div className="alert alert-error">Failed to load {entity}.</div>
           </div>
         ) : !listQuery.data || listQuery.data.data.length === 0 ? (
-          <EmptyState title={`No ${entity} found`} />
+          <EmptyState title={`No ${activeTab?.label ?? 'master records'} found`} />
         ) : (
           <>
             <div className="table-wrap">
@@ -104,6 +129,10 @@ export function MasterDataPage() {
                     {entity === 'sections' ? <th scope="col">Division / Dept</th> : null}
                     {entity === 'divisions' ? <th scope="col">Coordinates</th> : null}
                     {entity === 'categories' ? <th scope="col">Pyramid Level</th> : null}
+                    {entity === 'iso-clause-sections' ? <th scope="col">ISO Clause</th> : null}
+                    {entity === 'iso-clause-sub-sections' ? (
+                      <th scope="col">ISO Clause Section</th>
+                    ) : null}
                     <th scope="col">Status</th>
                     <th scope="col">Action</th>
                   </tr>
@@ -133,6 +162,18 @@ export function MasterDataPage() {
                             : '—'}
                         </td>
                       ) : null}
+                      {entity === 'iso-clause-sections' ? (
+                        <td>
+                          {(row as IsoClauseSectionDto).isoClauseCode} /{' '}
+                          {(row as IsoClauseSectionDto).isoClauseName}
+                        </td>
+                      ) : null}
+                      {entity === 'iso-clause-sub-sections' ? (
+                        <td>
+                          {(row as IsoClauseSubSectionDto).isoClauseSectionCode} /{' '}
+                          {(row as IsoClauseSubSectionDto).isoClauseSectionName}
+                        </td>
+                      ) : null}
                       <td>
                         <StatusBadge status={row.isActive ? 'ACTIVE' : 'INACTIVE'} />
                       </td>
@@ -158,7 +199,7 @@ export function MasterDataPage() {
               pageSize={listQuery.data.pageSize}
               total={listQuery.data.total}
               onPageChange={setPage}
-              label={`${entity} pages`}
+              label={`${activeTab?.label ?? entity} pages`}
             />
           </>
         )}

@@ -2,11 +2,16 @@ import { useEffect, useState } from 'react';
 import {
   createCategoryBodySchema,
   createDivisionBodySchema,
+  createIsoClauseSectionBodySchema,
+  createIsoClauseSubSectionBodySchema,
   createSectionBodySchema,
   createSimpleMasterBodySchema,
   type CategoryDto,
   type DepartmentDto,
   type DivisionDto,
+  type IsoClauseDto,
+  type IsoClauseSectionDto,
+  type IsoClauseSubSectionDto,
   type LookupsResponseDto,
   type SectionDto,
   type StandardDto,
@@ -22,6 +27,9 @@ export type EditableMasterRecord =
   | SectionDto
   | StandardDto
   | CategoryDto
+  | IsoClauseDto
+  | IsoClauseSectionDto
+  | IsoClauseSubSectionDto
   | null;
 
 export interface MasterDataFormProps {
@@ -51,6 +59,8 @@ export function MasterDataForm({
   const [longitude, setLongitude] = useState('');
   const [divisionId, setDivisionId] = useState('');
   const [departmentId, setDepartmentId] = useState('');
+  const [isoClauseId, setIsoClauseId] = useState('');
+  const [isoClauseSectionId, setIsoClauseSectionId] = useState('');
   const [pyramidLevel, setPyramidLevel] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -78,12 +88,56 @@ export function MasterDataForm({
       setDepartmentId('');
     }
 
+    if (entity === 'iso-clause-sections' && initial && 'isoClauseId' in initial) {
+      setIsoClauseId(String(initial.isoClauseId));
+    } else {
+      setIsoClauseId('');
+    }
+
+    if (
+      entity === 'iso-clause-sub-sections' &&
+      initial &&
+      'isoClauseSectionId' in initial
+    ) {
+      setIsoClauseSectionId(String(initial.isoClauseSectionId));
+    } else {
+      setIsoClauseSectionId('');
+    }
+
     if (entity === 'categories' && initial && 'pyramidLevel' in initial) {
       setPyramidLevel(initial.pyramidLevel !== null ? String(initial.pyramidLevel) : '');
     } else {
       setPyramidLevel('');
     }
   }, [open, entity, initial]);
+
+  const isoClauseOptions = [...(lookups?.isoClauses ?? [])];
+  if (
+    entity === 'iso-clause-sections' &&
+    initial &&
+    'isoClauseId' in initial &&
+    !isoClauseOptions.some((clause) => clause.id === initial.isoClauseId)
+  ) {
+    isoClauseOptions.push({
+      id: initial.isoClauseId,
+      code: initial.isoClauseCode,
+      name: initial.isoClauseName,
+    });
+  }
+
+  const isoClauseSectionOptions = [...(lookups?.isoClauseSections ?? [])];
+  if (
+    entity === 'iso-clause-sub-sections' &&
+    initial &&
+    'isoClauseSectionId' in initial &&
+    !isoClauseSectionOptions.some((section) => section.id === initial.isoClauseSectionId)
+  ) {
+    isoClauseSectionOptions.push({
+      id: initial.isoClauseSectionId,
+      code: initial.isoClauseSectionCode,
+      name: initial.isoClauseSectionName,
+    });
+  }
 
   const handleConfirm = () => {
     setLocalError(null);
@@ -115,6 +169,28 @@ export function MasterDataForm({
       valid = parsed.success;
       if (!parsed.success) firstError = parsed.error.issues[0]?.message ?? firstError;
       body = parsed.success ? parsed.data : {};
+    } else if (entity === 'iso-clause-sections') {
+      const candidate = {
+        isoClauseId: Number(isoClauseId),
+        code,
+        name,
+        isActive,
+      };
+      const parsed = createIsoClauseSectionBodySchema.safeParse(candidate);
+      valid = parsed.success;
+      if (!parsed.success) firstError = parsed.error.issues[0]?.message ?? firstError;
+      body = parsed.success ? parsed.data : {};
+    } else if (entity === 'iso-clause-sub-sections') {
+      const candidate = {
+        isoClauseSectionId: Number(isoClauseSectionId),
+        code,
+        name,
+        isActive,
+      };
+      const parsed = createIsoClauseSubSectionBodySchema.safeParse(candidate);
+      valid = parsed.success;
+      if (!parsed.success) firstError = parsed.error.issues[0]?.message ?? firstError;
+      body = parsed.success ? parsed.data : {};
     } else if (entity === 'categories') {
       const candidate = {
         code,
@@ -142,7 +218,16 @@ export function MasterDataForm({
     onSubmit(body);
   };
 
-  const label = entity.slice(0, -1);
+  const label =
+    entity === 'iso-clauses'
+      ? 'ISO Clause'
+      : entity === 'iso-clause-sections'
+        ? 'ISO Clause Section'
+        : entity === 'iso-clause-sub-sections'
+          ? 'ISO Clause Sub Section'
+          : entity === 'categories'
+            ? 'category'
+            : entity.slice(0, -1);
 
   return (
     <Modal
@@ -200,6 +285,42 @@ export function MasterDataForm({
               </select>
             </FormField>
           </div>
+        ) : null}
+
+        {entity === 'iso-clause-sections' ? (
+          <FormField label="ISO Clause" htmlFor="md-iso-clause" required>
+            <select
+              id="md-iso-clause"
+              className="form-select"
+              value={isoClauseId}
+              onChange={(e) => setIsoClauseId(e.target.value)}
+            >
+              <option value="">Select ISO clause...</option>
+              {isoClauseOptions.map((clause) => (
+                <option key={clause.id} value={clause.id}>
+                  {clause.code} — {clause.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        ) : null}
+
+        {entity === 'iso-clause-sub-sections' ? (
+          <FormField label="ISO Clause Section" htmlFor="md-iso-clause-section" required>
+            <select
+              id="md-iso-clause-section"
+              className="form-select"
+              value={isoClauseSectionId}
+              onChange={(e) => setIsoClauseSectionId(e.target.value)}
+            >
+              <option value="">Select ISO clause section...</option>
+              {isoClauseSectionOptions.map((section) => (
+                <option key={section.id} value={section.id}>
+                  {section.code} — {section.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
         ) : null}
 
         <div className="form-grid">

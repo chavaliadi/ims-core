@@ -55,6 +55,8 @@ const lookups: LookupsResponseDto = {
   sections: [],
   standards: [],
   categories: [],
+  isoClauses: [],
+  isoClauseSections: [],
 };
 
 beforeEach(() => {
@@ -148,6 +150,23 @@ describe('Setup pagination', () => {
     expect(screen.getByText('DIV1')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByText('DIV101')).toBeTruthy();
+  });
+
+  it('shows all three ISO clause master tabs', () => {
+    renderPage(<MasterDataPage />);
+
+    expect(screen.getByRole('tab', { name: 'ISO Clauses' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'ISO Clause Sections' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'ISO Clause Sub Sections' })).toBeTruthy();
+  });
+
+  it('opens the requested ISO clause master screen', () => {
+    renderPage(<MasterDataPage initialEntity="iso-clause-sub-sections" />);
+
+    expect(
+      screen.getByRole('tab', { name: 'ISO Clause Sub Sections' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.getByRole('button', { name: 'Add ISO Clause Sub Section' })).toBeTruthy();
   });
 
   it('paginates mappings and the approver-user picker', () => {

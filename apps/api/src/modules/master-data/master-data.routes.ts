@@ -2,6 +2,9 @@ import { Router, type RequestHandler } from 'express';
 import {
   createCategoryBodySchema,
   createDivisionBodySchema,
+  createIsoClauseBodySchema,
+  createIsoClauseSectionBodySchema,
+  createIsoClauseSubSectionBodySchema,
   createSectionBodySchema,
   createSimpleMasterBodySchema,
   idParamSchema,
@@ -9,6 +12,9 @@ import {
   masterListQuerySchema,
   updateCategoryBodySchema,
   updateDivisionBodySchema,
+  updateIsoClauseBodySchema,
+  updateIsoClauseSectionBodySchema,
+  updateIsoClauseSubSectionBodySchema,
   updateSectionBodySchema,
   updateSimpleMasterBodySchema,
 } from '@ims/shared';
@@ -140,6 +146,72 @@ export function createMasterDataSetupRouter(
     adminOnly,
     validate({ params: idParamSchema, body: updateCategoryBodySchema }),
     controller.updateCategory,
+  );
+
+  router.get(
+    '/iso-clauses',
+    requireAuth,
+    adminOnly,
+    validate({ query: masterListQuerySchema }),
+    controller.listIsoClauses,
+  );
+  router.post(
+    '/iso-clauses',
+    requireAuth,
+    adminOnly,
+    validate({ body: createIsoClauseBodySchema }),
+    controller.createIsoClause,
+  );
+  router.patch(
+    '/iso-clauses/:id',
+    requireAuth,
+    adminOnly,
+    validate({ params: idParamSchema, body: updateIsoClauseBodySchema }),
+    controller.updateIsoClause,
+  );
+
+  router.get(
+    '/iso-clause-sections',
+    requireAuth,
+    adminOnly,
+    validate({ query: masterListQuerySchema }),
+    controller.listIsoClauseSections,
+  );
+  router.post(
+    '/iso-clause-sections',
+    requireAuth,
+    adminOnly,
+    validate({ body: createIsoClauseSectionBodySchema }),
+    controller.createIsoClauseSection,
+  );
+  router.patch(
+    '/iso-clause-sections/:id',
+    requireAuth,
+    adminOnly,
+    validate({ params: idParamSchema, body: updateIsoClauseSectionBodySchema }),
+    controller.updateIsoClauseSection,
+  );
+
+  router.get(
+    '/iso-clause-sub-sections',
+    requireAuth,
+    adminOnly,
+    validate({ query: masterListQuerySchema }),
+    controller.listIsoClauseSubSections,
+  );
+  router.post(
+    '/iso-clause-sub-sections',
+    requireAuth,
+    adminOnly,
+    validate({ body: createIsoClauseSubSectionBodySchema }),
+    controller.createIsoClauseSubSection,
+  );
+  router.patch(
+    '/iso-clause-sub-sections/:id',
+    requireAuth,
+    adminOnly,
+    validate({ params: idParamSchema, body: updateIsoClauseSubSectionBodySchema }),
+    controller.updateIsoClauseSubSection,
   );
 
   return router;

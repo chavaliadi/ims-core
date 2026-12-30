@@ -41,6 +41,17 @@ const IMS_CORE_GROUPS: NavSubGroup[] = [
       { label: 'Users', to: '/setup/users', roles: ['IMS_ADMIN'] },
       { label: 'Approver Mapping', to: '/setup/approver-mappings', roles: ['IMS_ADMIN'] },
       { label: 'Master Data', to: '/setup/master-data', roles: ['IMS_ADMIN'] },
+      { label: 'ISO Clauses', to: '/setup/iso-clauses', roles: ['IMS_ADMIN'] },
+      {
+        label: 'ISO Clause Sections',
+        to: '/setup/iso-clause-sections',
+        roles: ['IMS_ADMIN'],
+      },
+      {
+        label: 'ISO Clause Sub Sections',
+        to: '/setup/iso-clause-sub-sections',
+        roles: ['IMS_ADMIN'],
+      },
     ],
   },
 ];

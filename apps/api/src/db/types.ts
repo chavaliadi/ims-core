@@ -78,6 +78,32 @@ export interface CategoriesTable {
   created_at: TimestampColumn;
 }
 
+export interface IsoClausesTable {
+  id: Generated<string>;
+  code: string;
+  name: string;
+  is_active: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: TimestampColumn;
+}
+
+export interface IsoClauseSectionsTable {
+  id: Generated<string>;
+  iso_clause_id: Int8Column;
+  code: string;
+  name: string;
+  is_active: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: TimestampColumn;
+}
+
+export interface IsoClauseSubSectionsTable {
+  id: Generated<string>;
+  iso_clause_section_id: Int8Column;
+  code: string;
+  name: string;
+  is_active: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: TimestampColumn;
+}
+
 export interface UserAssignmentsTable {
   id: Generated<string>;
   user_id: Int8Column;
@@ -218,6 +244,9 @@ export interface Database {
   sections: SectionsTable;
   standards: StandardsTable;
   categories: CategoriesTable;
+  iso_clauses: IsoClausesTable;
+  iso_clause_sections: IsoClauseSectionsTable;
+  iso_clause_sub_sections: IsoClauseSubSectionsTable;
   user_assignments: UserAssignmentsTable;
   approver_mappings: ApproverMappingsTable;
   files: FilesTable;

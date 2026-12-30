@@ -7,6 +7,9 @@ import type {
   CreateUserBody,
   DepartmentDto,
   DivisionDto,
+  IsoClauseDto,
+  IsoClauseSectionDto,
+  IsoClauseSubSectionDto,
   PaginatedResponse,
   SectionDto,
   StandardDto,
@@ -14,7 +17,15 @@ import type {
 } from '@ims/shared';
 import { apiRequest, buildQueryString } from '../../lib/apiClient';
 
-export type MasterEntity = 'divisions' | 'departments' | 'sections' | 'standards' | 'categories';
+export type MasterEntity =
+  | 'divisions'
+  | 'departments'
+  | 'sections'
+  | 'standards'
+  | 'categories'
+  | 'iso-clauses'
+  | 'iso-clause-sections'
+  | 'iso-clause-sub-sections';
 
 export type MasterItemMap = {
   divisions: DivisionDto;
@@ -22,6 +33,9 @@ export type MasterItemMap = {
   sections: SectionDto;
   standards: StandardDto;
   categories: CategoryDto;
+  'iso-clauses': IsoClauseDto;
+  'iso-clause-sections': IsoClauseSectionDto;
+  'iso-clause-sub-sections': IsoClauseSubSectionDto;
 };
 
 export function fetchMasterList<E extends MasterEntity>(
