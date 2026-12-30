@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { DocumentListStatus, LookupsResponseDto } from '@ims/shared';
+import type { DocumentListFilterStatus, LookupsResponseDto } from '@ims/shared';
 import { Button } from '../../../components/ui/Button';
 import { FormField } from '../../../components/ui/FormField';
 import { Modal } from '../../../components/ui/Modal';
 
 export interface SearchFilterValues {
-  status?: DocumentListStatus;
+  status?: DocumentListFilterStatus;
   documentId?: string;
   q?: string;
   divisionId?: number;
@@ -36,7 +36,7 @@ export function AdvancedSearchModal({
   onApply,
 }: AdvancedSearchModalProps) {
   const [documentId, setDocumentId] = useState(initial.documentId ?? '');
-  const [status, setStatus] = useState<DocumentListStatus>(initial.status ?? 'PUBLISHED');
+  const [status, setStatus] = useState<DocumentListFilterStatus>(initial.status ?? 'PUBLISHED');
   const [divisionId, setDivisionId] = useState<string>(
     initial.divisionId ? String(initial.divisionId) : '',
   );
@@ -119,8 +119,9 @@ export function AdvancedSearchModal({
               id="adv-doc-type"
               className="form-select"
               value={status}
-              onChange={(e) => setStatus(e.target.value as DocumentListStatus)}
+              onChange={(e) => setStatus(e.target.value as DocumentListFilterStatus)}
             >
+              <option value="ALL">All</option>
               <option value="PUBLISHED">Approved</option>
               <option value="UNDER_REVIEW">Under Review</option>
               <option value="DRAFT">Draft</option>

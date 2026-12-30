@@ -283,6 +283,75 @@ describe('documents module', () => {
     );
   });
 
+  it('lists all statuses while preserving draft visibility rules', async () => {
+    const owner = await signInAs(ctx.app, 'user@test.local');
+    const other = await signInAs(ctx.app, 'other@test.local');
+    const upload = await owner
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Visible Draft')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer('VISIBLE DRAFT'), {
+        filename: 'visible.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(upload.status).toBe(201);
+
+    const submittedUpload = await owner
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Visible Review')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer('VISIBLE REVIEW'), {
+        filename: 'review.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(submittedUpload.status).toBe(201);
+    const submit = await owner
+      .post(`/api/v1/documents/${submittedUpload.body.id}/submit`)
+      .set('Idempotency-Key', newIdempotencyKey())
+      .send({
+        revisionId: submittedUpload.body.revision.id,
+        version: submittedUpload.body.revision.version,
+      });
+    expect(submit.status).toBe(201);
+
+    const ownerAll = await owner.get('/api/v1/documents?status=ALL');
+    expect(ownerAll.status).toBe(200);
+    expect(ownerAll.body.data.map((item: { id: number }) => item.id)).toContain(upload.body.id);
+    expect(ownerAll.body.data.map((item: { id: number }) => item.id)).toContain(
+      submittedUpload.body.id,
+    );
+    const visibleStatusRows = await Promise.all(
+      ['PUBLISHED', 'UNDER_REVIEW', 'DRAFT', 'REJECTED', 'DELETED'].map((status) =>
+        owner.get(`/api/v1/documents?status=${status}`),
+      ),
+    );
+    const expectedRows = visibleStatusRows.flatMap((response) =>
+      (response.body.data as Array<{ id: number; revision: { id: number } }>).map((item) => ({
+        id: item.id,
+        revisionId: item.revision.id,
+      })),
+    );
+    const actualRows = (
+      ownerAll.body.data as Array<{ id: number; revision: { id: number } }>
+    ).map((item) => ({
+      id: item.id,
+      revisionId: item.revision.id,
+    }));
+    const sortRows = (rows: Array<{ id: number; revisionId: number }>) =>
+      rows.sort((left, right) => left.id - right.id || left.revisionId - right.revisionId);
+    expect(sortRows(actualRows)).toEqual(sortRows(expectedRows));
+
+    const otherAll = await other.get('/api/v1/documents?status=ALL');
+    expect(otherAll.status).toBe(200);
+    expect(otherAll.body.data.map((item: { id: number }) => item.id)).not.toContain(upload.body.id);
+  });
+
   it('forces safe download headers: PDF inline/attachment, XLSX always attachment', async () => {
     const owner = await signInAs(ctx.app, 'user@test.local');
     const xlsxBuffer = await buildXlsxBuffer('Safe Sheet');

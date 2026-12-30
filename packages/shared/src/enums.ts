@@ -46,6 +46,9 @@ export const DOCUMENT_LIST_STATUSES = [
 ] as const;
 export type DocumentListStatus = (typeof DOCUMENT_LIST_STATUSES)[number];
 
+export const DOCUMENT_LIST_FILTER_STATUSES = ['ALL', ...DOCUMENT_LIST_STATUSES] as const;
+export type DocumentListFilterStatus = (typeof DOCUMENT_LIST_FILTER_STATUSES)[number];
+
 export const REPORT_TYPES = ['approved', 'pending', 'deleted'] as const;
 export type ReportType = (typeof REPORT_TYPES)[number];
 

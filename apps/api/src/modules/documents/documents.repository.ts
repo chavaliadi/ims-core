@@ -77,6 +77,23 @@ export class DocumentsRepository {
       .innerJoin('categories as c', 'c.id', 'documents.category_id')
       .innerJoin('users as u', 'u.id', 'documents.created_by')
       .innerJoin('document_revisions', (join) => {
+        if (query.status === 'ALL') {
+          return join
+            .onRef('document_revisions.document_id', '=', 'documents.id')
+            .on(
+              sql<boolean>`(
+                (documents.state IN ('PUBLISHED', 'DELETED') AND document_revisions.id = documents.current_revision_id)
+                OR (documents.state != 'DELETED' AND document_revisions.status IN ('DRAFT', 'REJECTED'))
+                OR document_revisions.id = (
+                  SELECT ar_open.revision_id
+                  FROM approval_requests ar_open
+                  WHERE ar_open.document_id = documents.id
+                    AND ar_open.status IN ('PENDING_HOD', 'PENDING_MR', 'PENDING_IMS')
+                  LIMIT 1
+                )
+              )`,
+            );
+        }
         if (query.status === 'PUBLISHED' || query.status === 'DELETED') {
           return join
             .onRef('document_revisions.document_id', '=', 'documents.id')
@@ -118,6 +135,36 @@ export class DocumentsRepository {
               .where((reb) => buildRequestVisibilitySql(reb, user)),
           ),
         );
+    } else if (query.status === 'ALL') {
+      base = base.where((eb) =>
+        eb.or([
+          eb('documents.state', '=', 'PUBLISHED'),
+          eb.and([
+            eb('documents.state', '=', 'DELETED'),
+            buildDocumentVisibilitySql(eb, user),
+          ]),
+          eb.and([
+            eb('documents.state', '!=', 'DELETED'),
+            eb('document_revisions.status', 'in', ['DRAFT', 'REJECTED']),
+            buildRevisionVisibilitySql(eb, user),
+          ]),
+          eb.and([
+            buildRevisionVisibilitySql(eb, user),
+            eb.exists(
+              eb
+                .selectFrom('approval_requests')
+                .select('approval_requests.id')
+                .whereRef('approval_requests.document_id', '=', 'documents.id')
+                .where('approval_requests.status', 'in', [
+                  'PENDING_HOD',
+                  'PENDING_MR',
+                  'PENDING_IMS',
+                ])
+                .where((reb) => buildRequestVisibilitySql(reb, user)),
+            ),
+          ]),
+        ]),
+      );
     } else {
       base = base
         .where('documents.state', '=', 'DELETED')

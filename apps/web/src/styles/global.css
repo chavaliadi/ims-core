@@ -684,6 +684,10 @@ h3 {
   background-color: var(--color-success);
 }
 
+.status-pill-select.tone-all {
+  background-color: var(--color-primary);
+}
+
 .status-pill-select.tone-review {
   background-color: #d4940a;
 }

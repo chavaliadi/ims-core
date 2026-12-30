@@ -2,7 +2,7 @@ import type {
   CreateAmendmentResponseDto,
   DocumentDetailDto,
   DocumentListItemDto,
-  DocumentListStatus,
+  DocumentListFilterStatus,
   LookupsResponseDto,
   PaginatedResponse,
   SubmitDocumentBody,
@@ -17,7 +17,7 @@ export interface ListDocumentsParams {
   sort?: string;
   documentId?: string;
   q?: string;
-  status?: DocumentListStatus;
+  status?: DocumentListFilterStatus;
   divisionId?: number;
   departmentId?: number;
   sectionId?: number;

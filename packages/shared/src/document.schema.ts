@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   APPROVAL_ACTION_LEVELS,
   APPROVAL_DECISIONS,
-  DOCUMENT_LIST_STATUSES,
+  DOCUMENT_LIST_FILTER_STATUSES,
   DOCUMENT_STATES,
   FILE_DISPOSITIONS,
   REQUEST_STATUSES,
@@ -30,7 +30,7 @@ export const documentListQuerySchema = z.strictObject({
   sort: z.enum(DOCUMENT_SORT_KEYS).optional(),
   documentId: z.string().trim().max(120).optional(),
   q: z.string().trim().max(200).optional(),
-  status: z.enum(DOCUMENT_LIST_STATUSES).default('PUBLISHED'),
+  status: z.enum(DOCUMENT_LIST_FILTER_STATUSES).default('PUBLISHED'),
   divisionId: positiveIntIdSchema.optional(),
   departmentId: positiveIntIdSchema.optional(),
   sectionId: positiveIntIdSchema.optional(),

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
-  DOCUMENT_LIST_STATUSES,
+  DOCUMENT_LIST_FILTER_STATUSES,
+  type DocumentListFilterStatus,
   type DocumentListItemDto,
   type DocumentListStatus,
   type ReportType,
@@ -18,7 +19,8 @@ import {
   type SearchFilterValues,
 } from '../components/AdvancedSearchModal';
 
-const STATUS_META: Record<DocumentListStatus, { label: string; toneClass: string }> = {
+const STATUS_META: Record<DocumentListFilterStatus, { label: string; toneClass: string }> = {
+  ALL: { label: 'All', toneClass: 'tone-all' },
   PUBLISHED: { label: 'Approved', toneClass: 'tone-approved' },
   UNDER_REVIEW: { label: 'Under Review', toneClass: 'tone-review' },
   DRAFT: { label: 'Draft', toneClass: 'tone-draft' },
@@ -32,9 +34,9 @@ const REPORT_TYPE_FOR_STATUS: Partial<Record<DocumentListStatus, ReportType>> = 
   DELETED: 'deleted',
 };
 
-function parseStatus(raw: string | null): DocumentListStatus {
-  if (raw && (DOCUMENT_LIST_STATUSES as readonly string[]).includes(raw)) {
-    return raw as DocumentListStatus;
+function parseStatus(raw: string | null): DocumentListFilterStatus {
+  if (raw && (DOCUMENT_LIST_FILTER_STATUSES as readonly string[]).includes(raw)) {
+    return raw as DocumentListFilterStatus;
   }
   return 'PUBLISHED';
 }
@@ -138,7 +140,7 @@ export function DocumentListPage() {
   const selectedSection = lookups.data?.sections.find((s) => s.id === sectionId);
   const selectedCategory = lookups.data?.categories.find((c) => c.id === categoryId);
 
-  const reportType = REPORT_TYPE_FOR_STATUS[status];
+  const reportType = status === 'ALL' ? undefined : REPORT_TYPE_FOR_STATUS[status];
   const exportUrl = reportType
     ? buildReportExcelUrl(reportType, {
         documentId,
@@ -259,7 +261,7 @@ export function DocumentListPage() {
               value={status}
               onChange={(e) => updateParams({ status: e.target.value, page: 1 })}
             >
-              {DOCUMENT_LIST_STATUSES.map((value) => (
+              {DOCUMENT_LIST_FILTER_STATUSES.map((value) => (
                 <option key={value} value={value}>
                   {STATUS_META[value].label}
                 </option>
