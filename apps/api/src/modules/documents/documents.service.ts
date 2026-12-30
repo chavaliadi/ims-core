@@ -288,8 +288,8 @@ export class DocumentsService {
       revisions,
       requests,
       openRequestId,
-      canEditDraft: Boolean(editableRev && !anyOpenReq),
-      canSubmitDraft: Boolean(editableRev && !anyOpenReq),
+      canEditDraft: Boolean(editableRev && !anyOpenReq && canManageSection),
+      canSubmitDraft: Boolean(editableRev && !anyOpenReq && canManageSection),
       canRequestAmendment:
         header.state === 'PUBLISHED' && canManageSection && !anyOpenReq && !anyUnfinishedRev,
       canRequestDeletion:
@@ -334,6 +334,14 @@ export class DocumentsService {
         const rev = await this.repo.findRevisionForUpdate(tx, docId, revId);
         if (!rev || toNum(rev.created_by) !== user.id) {
           throw new AppError(404, 'NOT_FOUND', 'Revision not found.');
+        }
+
+        if (!isImsAdmin(user) && !isUserAssignedToSection(user, toNum(doc.section_id))) {
+          throw new AppError(
+            403,
+            'SECTION_NOT_ASSIGNED',
+            'You can edit only drafts in your own section.',
+          );
         }
 
         if (doc.state === 'DELETED') {
@@ -512,6 +520,14 @@ export class DocumentsService {
       const rev = await this.repo.findRevisionForUpdate(tx, docId, input.revisionId);
       if (!rev || toNum(rev.created_by) !== user.id) {
         throw new AppError(404, 'NOT_FOUND', 'Revision not found.');
+      }
+
+      if (!isImsAdmin(user) && !isUserAssignedToSection(user, toNum(doc.section_id))) {
+        throw new AppError(
+          403,
+          'SECTION_NOT_ASSIGNED',
+          'You can submit only drafts in your own section.',
+        );
       }
 
       if (doc.state === 'DELETED') {

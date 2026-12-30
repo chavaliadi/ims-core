@@ -143,6 +143,92 @@ describe('documents module', () => {
     expect(wrongSection.body.error.code).toBe('SECTION_NOT_ASSIGNED');
   });
 
+  it('blocks draft editing and submission after the owner loses the section assignment', async () => {
+    const owner = await signInAs(ctx.app, 'user@test.local');
+    const editUpload = await owner
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Draft To Edit')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer('EDIT'), { filename: 'edit.pdf', contentType: 'application/pdf' });
+    const submitUpload = await owner
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Draft To Submit')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer('SUBMIT'), {
+        filename: 'submit.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(editUpload.status).toBe(201);
+    expect(submitUpload.status).toBe(201);
+
+    await ctx.ownerPool.query(`DELETE FROM user_assignments WHERE user_id = $1 AND section_id = $2`, [
+      org.userId,
+      org.sectionId,
+    ]);
+
+    const detail = await owner.get(`/api/v1/documents/${editUpload.body.id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.canEditDraft).toBe(false);
+    expect(detail.body.canSubmitDraft).toBe(false);
+
+    const edit = await owner
+      .patch(
+        `/api/v1/documents/${editUpload.body.id}/revisions/${editUpload.body.revision.id}`,
+      )
+      .send({ title: 'Should Be Blocked', version: 1 });
+    expect(edit.status).toBe(403);
+    expect(edit.body.error.code).toBe('SECTION_NOT_ASSIGNED');
+
+    const submit = await owner
+      .post(`/api/v1/documents/${submitUpload.body.id}/submit`)
+      .set('Idempotency-Key', newIdempotencyKey())
+      .send({ revisionId: submitUpload.body.revision.id, version: 1 });
+    expect(submit.status).toBe(403);
+    expect(submit.body.error.code).toBe('SECTION_NOT_ASSIGNED');
+  });
+
+  it('allows an IMS Admin to edit and submit a draft without a section assignment', async () => {
+    const admin = await signInAs(ctx.app, 'admin@test.local');
+    const upload = await admin
+      .post('/api/v1/documents')
+      .set('Idempotency-Key', newIdempotencyKey())
+      .field('title', 'Admin Draft')
+      .field('sectionId', String(org.sectionId))
+      .field('standardId', String(org.standardId))
+      .field('categoryId', String(org.categoryId))
+      .attach('file', buildPdfBuffer('ADMIN'), {
+        filename: 'admin.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(upload.status).toBe(201);
+
+    await ctx.ownerPool.query(`DELETE FROM user_assignments WHERE user_id = $1 AND section_id = $2`, [
+      org.adminId,
+      org.sectionId,
+    ]);
+    await ctx.ownerPool.query(
+      `INSERT INTO user_roles (user_id, role) VALUES ($1, 'IMS_ADMIN')`,
+      [org.otherUserId],
+    );
+
+    const edit = await admin
+      .patch(`/api/v1/documents/${upload.body.id}/revisions/${upload.body.revision.id}`)
+      .send({ title: 'Admin Draft Revised', version: 1 });
+    expect(edit.status).toBe(200);
+
+    const submit = await admin
+      .post(`/api/v1/documents/${upload.body.id}/submit`)
+      .set('Idempotency-Key', newIdempotencyKey())
+      .send({ revisionId: upload.body.revision.id, version: 2 });
+    expect(submit.status).toBe(201);
+  });
+
   it('prevents another user from seeing or downloading a draft via any route', async () => {
     const owner = await signInAs(ctx.app, 'user@test.local');
     const other = await signInAs(ctx.app, 'other@test.local');
