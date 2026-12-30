@@ -6,3 +6,4 @@ apps/api/storage/
 !.env.example
 docs/
 *.pdf
+test-results/
