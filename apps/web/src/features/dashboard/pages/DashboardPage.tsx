@@ -1,4 +1,5 @@
 import { Spinner } from '../../../components/ui/Spinner';
+import { Button } from '../../../components/ui/Button';
 import { useDashboardPlants, useDashboardSummary } from '../hooks';
 import { CountCard } from '../components/CountCard';
 import { PlantMap } from '../components/PlantMap';
@@ -60,7 +61,20 @@ export function DashboardPage() {
 
       <div className="dashboard-split">
         <section className="dashboard-panel" aria-label="Plant Locations">
-          <PlantMap plants={plants} />
+          {plantsQuery.isError ? (
+            <div className="alert alert-error" role="alert">
+              <span>Unable to load plant locations.</span>{' '}
+              <Button
+                size="sm"
+                onClick={() => void plantsQuery.refetch()}
+                aria-label="Retry plant locations"
+              >
+                Retry
+              </Button>
+            </div>
+          ) : (
+            <PlantMap plants={plants} />
+          )}
           <div className="dashboard-panel-footer">
             <h2 className="dashboard-panel-title">Plant Locations</h2>
           </div>
