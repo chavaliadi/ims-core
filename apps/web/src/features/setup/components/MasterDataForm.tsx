@@ -134,6 +134,7 @@ export function MasterDataForm({
   ) {
     isoClauseSectionOptions.push({
       id: initial.isoClauseSectionId,
+      isoClauseCode: initial.isoClauseCode,
       code: initial.isoClauseSectionCode,
       name: initial.isoClauseSectionName,
     });
@@ -141,6 +142,17 @@ export function MasterDataForm({
 
   const handleConfirm = () => {
     setLocalError(null);
+    const missingParentError =
+      entity === 'iso-clause-sections' && !isoClauseId
+        ? 'Select a parent clause.'
+        : entity === 'iso-clause-sub-sections' && !isoClauseSectionId
+          ? 'Select a parent clause section.'
+          : null;
+    if (missingParentError) {
+      setLocalError(missingParentError);
+      return;
+    }
+
     let body: Record<string, unknown>;
     let valid: boolean;
     let firstError = 'Please check the entered values.';
@@ -316,7 +328,7 @@ export function MasterDataForm({
               <option value="">Select ISO clause section...</option>
               {isoClauseSectionOptions.map((section) => (
                 <option key={section.id} value={section.id}>
-                  {section.code} — {section.name}
+                  {section.isoClauseCode} — {section.code} — {section.name}
                 </option>
               ))}
             </select>

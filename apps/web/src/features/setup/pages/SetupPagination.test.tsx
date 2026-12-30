@@ -169,6 +169,35 @@ describe('Setup pagination', () => {
     expect(screen.getByRole('button', { name: 'Add ISO Clause Sub Section' })).toBeTruthy();
   });
 
+  it('shows the ancestor clause code in the ISO Clause Sub Sections list', () => {
+    setupMocks.useMasterList.mockReturnValue({
+      data: {
+        data: [
+          {
+            id: 34,
+            isoClauseCode: 'ISO-A',
+            isoClauseSectionId: 12,
+            isoClauseSectionCode: 'ISO-A.1',
+            isoClauseSectionName: 'Section One',
+            code: 'ISO-A.1.1',
+            name: 'Sub-section One',
+            isActive: true,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+        page: 1,
+        pageSize: 50,
+        total: 1,
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    renderPage(<MasterDataPage initialEntity="iso-clause-sub-sections" />);
+
+    expect(screen.getByText('ISO-A / ISO-A.1 / Section One')).toBeTruthy();
+  });
+
   it('paginates mappings and the approver-user picker', () => {
     renderPage(<ApproverMappingPage />);
 

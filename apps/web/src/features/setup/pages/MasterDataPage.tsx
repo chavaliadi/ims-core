@@ -131,7 +131,7 @@ export function MasterDataPage({ initialEntity = 'divisions' }: { initialEntity?
                     {entity === 'categories' ? <th scope="col">Pyramid Level</th> : null}
                     {entity === 'iso-clause-sections' ? <th scope="col">ISO Clause</th> : null}
                     {entity === 'iso-clause-sub-sections' ? (
-                      <th scope="col">ISO Clause Section</th>
+                      <th scope="col">ISO Clause / Section</th>
                     ) : null}
                     <th scope="col">Status</th>
                     <th scope="col">Action</th>
@@ -170,6 +170,7 @@ export function MasterDataPage({ initialEntity = 'divisions' }: { initialEntity?
                       ) : null}
                       {entity === 'iso-clause-sub-sections' ? (
                         <td>
+                          {(row as IsoClauseSubSectionDto).isoClauseCode} /{' '}
                           {(row as IsoClauseSubSectionDto).isoClauseSectionCode} /{' '}
                           {(row as IsoClauseSubSectionDto).isoClauseSectionName}
                         </td>

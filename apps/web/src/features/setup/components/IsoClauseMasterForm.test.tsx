@@ -15,6 +15,7 @@ const lookups: LookupsResponseDto = {
   isoClauseSections: [
     {
       id: 34,
+      isoClauseCode: 'DEMO-ISO-1',
       code: 'DEMO-ISO-1.1',
       name: 'Clause Section (Demo)',
     },
@@ -91,4 +92,69 @@ it('requires an ISO Clause Section parent when creating an ISO Clause Sub Sectio
       isActive: true,
     }),
   );
+});
+
+it('shows the ancestor clause code in ISO Clause Section options', () => {
+  render(
+    <MasterDataForm
+      open
+      entity="iso-clause-sub-sections"
+      initial={null}
+      lookups={lookups}
+      submitting={false}
+      error={null}
+      onClose={vi.fn()}
+      onSubmit={vi.fn()}
+    />,
+  );
+
+  expect(
+    screen.getByRole('option', {
+      name: 'DEMO-ISO-1 — DEMO-ISO-1.1 — Clause Section (Demo)',
+    }),
+  ).toBeTruthy();
+});
+
+it('shows a plain message when an ISO Clause parent is missing', () => {
+  const onSubmit = vi.fn();
+
+  render(
+    <MasterDataForm
+      open
+      entity="iso-clause-sections"
+      initial={null}
+      lookups={lookups}
+      submitting={false}
+      error={null}
+      onClose={vi.fn()}
+      onSubmit={onSubmit}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(screen.getByRole('alert').textContent).toBe('Select a parent clause.');
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+it('shows a plain message when an ISO Clause Section parent is missing', () => {
+  const onSubmit = vi.fn();
+
+  render(
+    <MasterDataForm
+      open
+      entity="iso-clause-sub-sections"
+      initial={null}
+      lookups={lookups}
+      submitting={false}
+      error={null}
+      onClose={vi.fn()}
+      onSubmit={onSubmit}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(screen.getByRole('alert').textContent).toBe('Select a parent clause section.');
+  expect(onSubmit).not.toHaveBeenCalled();
 });

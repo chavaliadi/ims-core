@@ -257,6 +257,7 @@ export interface IsoClauseSectionDto {
 export interface IsoClauseSubSectionDto {
   id: number;
   isoClauseSectionId: number;
+  isoClauseCode: string;
   isoClauseSectionCode: string;
   isoClauseSectionName: string;
   code: string;
@@ -283,7 +284,12 @@ export interface LookupsResponseDto {
     pyramidLevel: number | null;
   }>;
   isoClauses: Array<{ id: number; code: string; name: string }>;
-  isoClauseSections: Array<{ id: number; code: string; name: string }>;
+  isoClauseSections: Array<{
+    id: number;
+    code: string;
+    name: string;
+    isoClauseCode: string;
+  }>;
 }
 
 export interface AdminUserDto {

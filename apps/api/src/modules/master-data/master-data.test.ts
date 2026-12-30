@@ -99,6 +99,7 @@ describe('master-data module', () => {
       });
     expect(clauseSubSection.status).toBe(201);
     expect(clauseSubSection.body.isoClauseSectionId).toBe(clauseSection.body.id);
+    expect(clauseSubSection.body.isoClauseCode).toBe('ISO-A');
 
     const invalidId = await admin
       .post('/api/v1/setup/iso-clause-sections')
@@ -131,12 +132,14 @@ describe('master-data module', () => {
       '/api/v1/setup/iso-clause-sub-sections?includeInactive=true',
     );
     expect(subsectionPage.body.data[0].isoClauseSectionId).toBe(clauseSection.body.id);
+    expect(subsectionPage.body.data[0].isoClauseCode).toBe('ISO-A');
 
     const lookups = await admin.get('/api/v1/lookups');
     expect(lookups.body.isoClauses.map((row: { id: number }) => row.id)).toContain(clause.body.id);
-    expect(
-      lookups.body.isoClauseSections.map((row: { id: number }) => row.id),
-    ).toContain(clauseSection.body.id);
+    const sectionLookup = lookups.body.isoClauseSections.find(
+      (row: { id: number }) => row.id === clauseSection.body.id,
+    );
+    expect(sectionLookup.isoClauseCode).toBe('ISO-A');
 
     const audits = await ctx.ownerPool.query<{ action: string }>(
       `SELECT action FROM audit_logs WHERE entity_id = ANY($1::text[])`,

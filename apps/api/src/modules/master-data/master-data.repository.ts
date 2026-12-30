@@ -70,10 +70,16 @@ export class MasterDataRepository {
         .orderBy('code', 'asc')
         .execute(),
       db
-        .selectFrom('iso_clause_sections')
-        .select(['id', 'code', 'name'])
-        .where('is_active', '=', true)
-        .orderBy('code', 'asc')
+        .selectFrom('iso_clause_sections as section')
+        .innerJoin('iso_clauses as clause', 'clause.id', 'section.iso_clause_id')
+        .select([
+          'section.id',
+          'section.code',
+          'section.name',
+          'clause.code as iso_clause_code',
+        ])
+        .where('section.is_active', '=', true)
+        .orderBy('section.code', 'asc')
         .execute(),
     ]);
 
@@ -103,6 +109,7 @@ export class MasterDataRepository {
         id: toNum(s.id),
         code: s.code,
         name: s.name,
+        isoClauseCode: s.iso_clause_code,
       })),
     };
   }
@@ -927,7 +934,8 @@ export class MasterDataRepository {
         'iso_clause_sections as section',
         'section.id',
         'subsection.iso_clause_section_id',
-      );
+      )
+      .innerJoin('iso_clauses as clause', 'clause.id', 'section.iso_clause_id');
     if (!query.includeInactive) base = base.where('subsection.is_active', '=', true);
     if (query.q) {
       const pattern = `%${escapeLikePattern(query.q)}%`;
@@ -935,6 +943,7 @@ export class MasterDataRepository {
         eb.or([
           eb('subsection.code', 'ilike', pattern),
           eb('subsection.name', 'ilike', pattern),
+          eb('clause.code', 'ilike', pattern),
           eb('section.code', 'ilike', pattern),
           eb('section.name', 'ilike', pattern),
         ]),
@@ -946,6 +955,7 @@ export class MasterDataRepository {
         .select([
           'subsection.id',
           'subsection.iso_clause_section_id',
+          'clause.code as clause_code',
           'section.code as section_code',
           'section.name as section_name',
           'subsection.code',
@@ -965,6 +975,7 @@ export class MasterDataRepository {
       items: rows.map((row) => ({
         id: toNum(row.id),
         isoClauseSectionId: toNum(row.iso_clause_section_id),
+        isoClauseCode: row.clause_code,
         isoClauseSectionCode: row.section_code,
         isoClauseSectionName: row.section_name,
         code: row.code,
@@ -987,9 +998,11 @@ export class MasterDataRepository {
         'section.id',
         'subsection.iso_clause_section_id',
       )
+      .innerJoin('iso_clauses as clause', 'clause.id', 'section.iso_clause_id')
       .select([
         'subsection.id',
         'subsection.iso_clause_section_id',
+        'clause.code as clause_code',
         'section.code as section_code',
         'section.name as section_name',
         'subsection.code',
@@ -1003,6 +1016,7 @@ export class MasterDataRepository {
     return {
       id: toNum(row.id),
       isoClauseSectionId: toNum(row.iso_clause_section_id),
+      isoClauseCode: row.clause_code,
       isoClauseSectionCode: row.section_code,
       isoClauseSectionName: row.section_name,
       code: row.code,
