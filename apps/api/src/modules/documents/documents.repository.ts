@@ -138,7 +138,11 @@ export class DocumentsRepository {
     } else if (query.status === 'ALL') {
       base = base.where((eb) =>
         eb.or([
-          eb('documents.state', '=', 'PUBLISHED'),
+          eb.and([
+            eb('documents.state', '=', 'PUBLISHED'),
+            eb('document_revisions.id', '=', eb.ref('documents.current_revision_id')),
+            eb('document_revisions.status', '=', 'APPROVED'),
+          ]),
           eb.and([
             eb('documents.state', '=', 'DELETED'),
             buildDocumentVisibilitySql(eb, user),
@@ -244,6 +248,7 @@ export class DocumentsRepository {
         ])
         .orderBy(orderColumn, sort.direction)
         .orderBy('documents.id', 'desc')
+        .orderBy('document_revisions.id', 'desc')
         .limit(query.pageSize)
         .offset(toOffset(query.page, query.pageSize))
         .execute(),
